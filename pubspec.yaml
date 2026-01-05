@@ -1,0 +1,53 @@
+name: parallex
+description: "A new Flutter project."
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.3.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  provider: ^6.1.5+1
+
+  shared_preferences: ^2.2.2
+
+  integration_test:
+    sdk: flutter
+  isar: ^3.1.0+1
+  isar_flutter_libs: ^3.1.0+1
+  path_provider: ^2.0.15
+  modal_bottom_sheet: ^3.0.0
+  lottie: ^2.7.0
+  image_picker: ^1.2.1
+  permission_handler: ^12.0.1
+
+
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  flutter_lints: ^3.0.2
+  flutter_launcher_icons: ^0.14.4
+  isar_generator: ^3.1.0+1
+
+  # ⬇️ downgraded for Dart 3.3
+  build_runner: ^2.4.9
+
+
+flutter_launcher_icons:
+  android: "launcher_icon"
+  ios: true
+  image_path: "assets/icon/app_icon.png"
+  min_sdk_android: 21
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/
+    - assets/icon/
+    - assets/lotties/
