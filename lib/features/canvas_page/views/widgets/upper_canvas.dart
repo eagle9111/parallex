@@ -58,24 +58,85 @@ class UpperCanvas extends StatelessWidget {
                     separatorBuilder: (_, __) => const SizedBox(width: 8),
                     itemBuilder: (context, index) {
                       final layer = canvas.layers[index];
+                      final isActive = canvas.activeIndex == index;
+                      final isBackground = index == 0;
                       return GestureDetector(
                         onTap: () =>
                             context.read<CanvasController>().focusLayer(index),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            border: Border.all(
-                              color: layer.borderShape != BorderShape.none
-                                  ? layer.borderColor
-                                  : Colors.transparent,
-                              width: layer.borderShape != BorderShape.none
-                                  ? layer.borderWidth.clamp(1.0, 4.0)
-                                  : 0,
-                            ),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: _buildThumbnail(layer),
+                        onLongPress: () {
+                          if (isBackground) {
+                            // Background layer cannot be deleted or swapped
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Background layer cannot be modified'),
+                                duration: Duration(seconds: 2),
+                              ),
+                            );
+                            return;
+                          }
+                          _showThumbnailMenu(context, index, canvas);
+                        },
+                        child: SizedBox(
+                          width: 80,
+                          height: 80,
+                          child: Stack(
+                            children: [
+                              Container(
+                                width: 80,
+                                height: 80,
+                                decoration: BoxDecoration(
+                                  border: Border.all(
+                                    color: isActive
+                                        ? Theme.of(context).colorScheme.primary
+                                        : (layer.borderShape != BorderShape.none
+                                            ? layer.borderColor
+                                            : Colors.transparent),
+                                    width: isActive
+                                        ? 3.0
+                                        : (layer.borderShape != BorderShape.none
+                                            ? layer.borderWidth.clamp(1.0, 4.0)
+                                            : 0),
+                                  ),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: _buildThumbnail(layer),
+                                ),
+                              ),
+                              // Delete button overlay (only for non-background layers)
+                              if (!isBackground)
+                                Positioned(
+                                  top: 4,
+                                  right: 4,
+                                  child: GestureDetector(
+                                    onTap: () {
+                                      context
+                                          .read<CanvasController>()
+                                          .removeLayerSafely(index);
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        const SnackBar(
+                                          content: Text('Image removed'),
+                                          duration: Duration(seconds: 1),
+                                        ),
+                                      );
+                                    },
+                                    child: Container(
+                                      width: 24,
+                                      height: 24,
+                                      decoration: const BoxDecoration(
+                                        color: Colors.red,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: const Icon(
+                                        Icons.close,
+                                        size: 16,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
                       );
@@ -1076,6 +1137,83 @@ Widget _buildThumbnail(CanvasImage layer) {
   }
 
   return SizedBox(width: 80, height: 80, child: child);
+}
+
+void _showThumbnailMenu(BuildContext context, int index, CanvasController canvas) {
+  showModalBottomSheet(
+    context: context,
+    builder: (ctx) {
+      return SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Layer Options',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 16),
+              // Delete option
+              ListTile(
+                leading: const Icon(Icons.delete, color: Colors.red),
+                title: const Text('Delete'),
+                subtitle: const Text('Remove this image from canvas'),
+                onTap: () {
+                  Navigator.pop(context);
+                  canvas.removeLayerSafely(index);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Image removed'),
+                      duration: Duration(seconds: 1),
+                    ),
+                  );
+                },
+              ),
+              // Swap options
+              if (index > 1) // Can swap left if not next to background
+                ListTile(
+                  leading: const Icon(Icons.arrow_back),
+                  title: const Text('Swap with previous'),
+                  subtitle: Text('Swap with layer ${index - 1}'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    canvas.swapLayers(index, index - 1);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Layers swapped'),
+                        duration: Duration(seconds: 1),
+                      ),
+                    );
+                  },
+                ),
+              if (index < canvas.layers.length - 1) // Can swap right if not last
+                ListTile(
+                  leading: const Icon(Icons.arrow_forward),
+                  title: const Text('Swap with next'),
+                  subtitle: Text('Swap with layer ${index + 1}'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    canvas.swapLayers(index, index + 1);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Layers swapped'),
+                        duration: Duration(seconds: 1),
+                      ),
+                    );
+                  },
+                ),
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel'),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
 }
 
 // Keep for backward compatibility

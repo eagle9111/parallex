@@ -301,6 +301,25 @@ class CanvasController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Swap two layers at given indices. Cannot swap with background (index 0).
+  void swapLayers(int index1, int index2) {
+    if (index1 <= 0 || index2 <= 0) return; // Cannot swap with background
+    if (index1 >= _layers.length || index2 >= _layers.length) return;
+    if (index1 == index2) return;
+    saveState();
+    final layer1 = _layers[index1];
+    final layer2 = _layers[index2];
+    _layers[index1] = layer2;
+    _layers[index2] = layer1;
+    // Update active index if one of the swapped layers was active
+    if (_activeIndex == index1) {
+      _activeIndex = index2;
+    } else if (_activeIndex == index2) {
+      _activeIndex = index1;
+    }
+    notifyListeners();
+  }
+
   /// Remove a layer; disallow removing the background (index 0).
   void removeLayerSafely(int index) {
     if (index <= 0 || index >= _layers.length) return;
