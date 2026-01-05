@@ -192,9 +192,14 @@ class _CanvasTwoLayersState extends State<_CanvasTwoLayers> {
       });
       final colors = Theme.of(context).colorScheme;
 
-      final nestedScale = canvas.nestedScaleForIndex(activeIndex);
-      final childW = width * nestedScale;
-      final childH = height * nestedScale;
+      final idx = activeIndex;
+      final layer = idx != null && idx >= 0 && idx < canvas.layers.length
+          ? canvas.layers[idx]
+          : null;
+      final nestedScaleX = layer?.nestedScaleX ?? canvas.nestedScaleForIndex(idx);
+      final nestedScaleY = layer?.nestedScaleY ?? canvas.nestedScaleForIndex(idx);
+      final childW = width * nestedScaleX;
+      final childH = height * nestedScaleY;
       final childL =
           (width - childW) * canvas.nestedOffsetXForIndex(activeIndex);
       final childT =
@@ -219,7 +224,10 @@ class _CanvasTwoLayersState extends State<_CanvasTwoLayers> {
                 child: GestureDetector(
                   onScaleStart: (details) {
                     final idx = activeIndex;
-                    _startNestedScale = canvas.nestedScaleForIndex(idx);
+                    final layer = idx != null && idx >= 0 && idx < canvas.layers.length
+                        ? canvas.layers[idx]
+                        : null;
+                    _startNestedScale = layer?.nestedScaleX ?? canvas.nestedScaleForIndex(idx);
                     _startNestedOffset = Offset(
                       canvas.nestedOffsetXForIndex(idx),
                       canvas.nestedOffsetYForIndex(idx),
@@ -234,18 +242,16 @@ class _CanvasTwoLayersState extends State<_CanvasTwoLayers> {
                     // scale
                     final idx = activeIndex;
                     final newScale =
-                        (_startNestedScale! * details.scale).clamp(0.05, 1.5);
+                        (_startNestedScale! * details.scale).clamp(0.01, 2.0);
                     canvas.setNestedScaleForLayer(idx, newScale);
-                    // position
+                    // position - allow free positioning (no clamp) so images can be moved to edges and beyond
                     if (details.pointerCount == 1) {
                       final dx = details.focalPointDelta.dx / width;
                       final dy = details.focalPointDelta.dy / height;
                       canvas.setNestedOffsetForLayer(
                         idx,
-                        (canvas.nestedOffsetXForIndex(idx) + dx)
-                            .clamp(0.0, 1.0),
-                        (canvas.nestedOffsetYForIndex(idx) + dy)
-                            .clamp(0.0, 1.0),
+                        canvas.nestedOffsetXForIndex(idx) + dx,
+                        canvas.nestedOffsetYForIndex(idx) + dy,
                       );
                     }
                     // rotation of next layer
@@ -318,7 +324,7 @@ class _PreviewDeepZoomAll extends StatelessWidget {
       final totalLayers = layers.length;
       double zoomFactor = 1.0;
       for (int i = 0; i < totalLayers - 1; i++) {
-        final s = layers[i].nestedScale;
+        final s = (layers[i].nestedScaleX + layers[i].nestedScaleY) / 2;
         if (s > 0) zoomFactor *= (1.0 / s);
       }
       final maxZoomNeeded = totalLayers > 1 ? zoomFactor * 2.0 : 10.0;
@@ -364,11 +370,12 @@ class _PreviewDeepZoomAll extends StatelessWidget {
         content = child;
       } else {
         // Wrap previous content as nested child using the current layer's nested settings.
-        final layerScale = layer.nestedScale;
+        final layerScaleX = layer.nestedScaleX;
+        final layerScaleY = layer.nestedScaleY;
         final layerOffsetX = layer.nestedOffsetX;
         final layerOffsetY = layer.nestedOffsetY;
-        final childW = width * layerScale;
-        final childH = height * layerScale;
+        final childW = width * layerScaleX;
+        final childH = height * layerScaleY;
         final childL = (width - childW) * layerOffsetX;
         final childT = (height - childH) * layerOffsetY;
 

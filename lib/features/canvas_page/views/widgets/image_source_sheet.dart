@@ -13,21 +13,26 @@ Future<void> showImageSourceSheet({
   showModalBottomSheet(
     context: context,
     isScrollControlled: true,
+    isDismissible: true,
+    enableDrag: true,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
-    builder: (_) {
+    builder: (ctx) {
       // Wrap content in a ScrollView and SafeArea so the keyboard pushes the sheet up
-      return SafeArea(
-        child: SingleChildScrollView(
-          reverse: true,
-          child: Padding(
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.of(context).viewInsets.bottom + 16,
-              left: 16,
-              right: 16,
-              top: 12,
-            ),
+      return Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(ctx).viewInsets.bottom,
+        ),
+        child: SafeArea(
+          child: SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsets.only(
+                left: 16,
+                right: 16,
+                top: 12,
+                bottom: 16,
+              ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -144,7 +149,8 @@ Future<void> showImageSourceSheet({
             ),
           ),
         ),
-      );
+      ),
+    );
     },
   );
 }

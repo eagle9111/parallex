@@ -36,11 +36,16 @@ class CanvasToolsBar extends StatelessWidget {
           ),
         ],
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children: [
-          // Border tool (styled)
-          _styledToolButton(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          return SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.start,
+              children: [
+                // Border tool (styled)
+                _styledToolButton(
             context,
             appColors,
             icon: Icons.border_outer,
@@ -372,6 +377,7 @@ class CanvasToolsBar extends StatelessWidget {
               );
             },
           ),
+          SizedBox(width: constraints.maxWidth > 600 ? 32 : 16),
 
           // Crop tool
           _styledToolButton(
@@ -395,30 +401,31 @@ class CanvasToolsBar extends StatelessWidget {
                 builder: (_) {
                   return Padding(
                     padding: const EdgeInsets.all(16.0),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        ListTile(
-                          leading: const Icon(Icons.replay),
-                          title: const Text('Reset to original'),
-                          subtitle: const Text(
-                              'Remove crop and restore full imported image'),
-                          onTap: () {
-                            // Restore the original full image (or remove any mask) for the active layer.
-                            canvas.clearActiveLayerCrop();
-                            Navigator.pop(context);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                  content:
-                                      Text('Restored original full image')),
-                            );
-                          },
-                        ),
-                        ListTile(
-                          leading: const Icon(Icons.crop),
-                          title: const Text('Normal crop'),
-                          subtitle: const Text('Rectangle / Square / Circle'),
-                          onTap: () async {
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          ListTile(
+                            leading: const Icon(Icons.replay),
+                            title: const Text('Reset to original'),
+                            subtitle: const Text(
+                                'Remove crop and restore full imported image'),
+                            onTap: () {
+                              // Restore the original full image (or remove any mask) for the active layer.
+                              canvas.clearActiveLayerCrop();
+                              Navigator.pop(context);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                    content:
+                                        Text('Restored original full image')),
+                              );
+                            },
+                          ),
+                          ListTile(
+                            leading: const Icon(Icons.crop),
+                            title: const Text('Normal crop'),
+                            subtitle: const Text('Rectangle / Square / Circle'),
+                            onTap: () async {
                             Navigator.pop(context);
                             // Open gallery-style cropper and perform destructive crop if user confirms.
                             // Do not show the underlay (previous layer) under the crop preview;
@@ -494,13 +501,15 @@ class CanvasToolsBar extends StatelessWidget {
                             );
                           },
                         ),
-                      ],
+                        ],
+                      ),
                     ),
                   );
                 },
               );
             },
           ),
+          SizedBox(width: constraints.maxWidth > 600 ? 32 : 16),
 
           // Image import tool (styled)
           _styledToolButton(
@@ -556,6 +565,7 @@ class CanvasToolsBar extends StatelessWidget {
               );
             },
           ),
+          SizedBox(width: constraints.maxWidth > 600 ? 32 : 16),
 
           // Nested position tool (for adjusting where the nested image appears)
           _styledToolButton(
@@ -579,6 +589,7 @@ class CanvasToolsBar extends StatelessWidget {
               );
             },
           ),
+          SizedBox(width: constraints.maxWidth > 600 ? 32 : 16),
 
           // Nested scale tool
           _styledToolButton(
@@ -602,7 +613,10 @@ class CanvasToolsBar extends StatelessWidget {
               );
             },
           ),
-        ],
+              ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -779,67 +793,74 @@ class _NestedPositionSheetState extends State<_NestedPositionSheet> {
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.all(16.0),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 12),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(4),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
                 ),
               ),
-            ),
-            Text(
-              'Nested Image Position',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Adjust where the nested image appears inside the parent',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 20),
-            Text('Horizontal: ${(_xPos * 100).toStringAsFixed(0)}%'),
-            Slider(
-              value: _xPos,
-              min: 0.0,
-              max: 1.0,
-              onChanged: (v) {
-                setState(() => _xPos = v);
-                final idx = widget.canvas.activeIndex;
-                if (idx != null)
-                  widget.canvas.setNestedOffsetForLayer(idx, _xPos, _yPos);
-              },
-            ),
-            const SizedBox(height: 12),
-            Text('Vertical: ${(_yPos * 100).toStringAsFixed(0)}%'),
-            Slider(
-              value: _yPos,
-              min: 0.0,
-              max: 1.0,
-              onChanged: (v) {
-                setState(() => _yPos = v);
-                final idx = widget.canvas.activeIndex;
-                if (idx != null)
-                  widget.canvas.setNestedOffsetForLayer(idx, _xPos, _yPos);
-              },
-            ),
-            const SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                _quickPosButton('Top-Left', 0.1, 0.1),
-                _quickPosButton('Center', 0.5, 0.5),
-                _quickPosButton('Bottom-Right', 0.9, 0.9),
-              ],
-            ),
-            const SizedBox(height: 12),
-          ],
+              Text(
+                'Nested Image Position',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Adjust where the nested image appears inside the parent',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 20),
+              Text('Horizontal: ${(_xPos * 100).toStringAsFixed(0)}%'),
+              Slider(
+                value: _xPos,
+                min: 0.0,
+                max: 1.0,
+                onChanged: (v) {
+                  setState(() => _xPos = v);
+                  final idx = widget.canvas.activeIndex;
+                  if (idx != null)
+                    widget.canvas.setNestedOffsetForLayer(idx, _xPos, _yPos);
+                },
+              ),
+              const SizedBox(height: 12),
+              Text('Vertical: ${(_yPos * 100).toStringAsFixed(0)}%'),
+              Slider(
+                value: _yPos,
+                min: 0.0,
+                max: 1.0,
+                onChanged: (v) {
+                  setState(() => _yPos = v);
+                  final idx = widget.canvas.activeIndex;
+                  if (idx != null)
+                    widget.canvas.setNestedOffsetForLayer(idx, _xPos, _yPos);
+                },
+              ),
+              const SizedBox(height: 16),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    _quickPosButton('Top-Left', 0.1, 0.1),
+                    const SizedBox(width: 8),
+                    _quickPosButton('Center', 0.5, 0.5),
+                    const SizedBox(width: 8),
+                    _quickPosButton('Bottom-Right', 0.9, 0.9),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+          ),
         ),
       ),
     );
@@ -872,13 +893,23 @@ class _NestedScaleSheet extends StatefulWidget {
 
 class _NestedScaleSheetState extends State<_NestedScaleSheet> {
   late double _scale;
+  late double _scaleX;
+  late double _scaleY;
 
   @override
   void initState() {
     super.initState();
-    // Clamp initial UI value to slider bounds to avoid assertion if model value is outside.
     final idx = widget.canvas.activeIndex;
-    _scale = widget.canvas.nestedScaleForIndex(idx).clamp(0.1, 0.8);
+    if (idx != null && idx >= 0 && idx < widget.canvas.layers.length) {
+      final layer = widget.canvas.layers[idx];
+      _scale = layer.nestedScale.clamp(0.01, 2.0);
+      _scaleX = layer.nestedScaleX.clamp(0.01, 2.0);
+      _scaleY = layer.nestedScaleY.clamp(0.01, 2.0);
+    } else {
+      _scale = 0.35;
+      _scaleX = 0.35;
+      _scaleY = 0.35;
+    }
   }
 
   @override
@@ -886,54 +917,104 @@ class _NestedScaleSheetState extends State<_NestedScaleSheet> {
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.all(16.0),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 12),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(4),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
                 ),
               ),
-            ),
-            Text(
-              'Nested Image Scale',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Adjust the size of nested images for the deep zoom effect',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 20),
-            Text('Scale: ${(_scale * 100).toStringAsFixed(0)}%'),
+              Text(
+                'Nested Image Scale',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Adjust the size of nested images for the deep zoom effect',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 20),
+            // Unified scale slider (wider range)
+            Text('Unified Scale: ${(_scale * 100).toStringAsFixed(1)}%'),
             Slider(
-              value: _scale.clamp(0.1, 0.8),
-              min: 0.1,
-              max: 0.8,
-              divisions: 14,
+              value: _scale.clamp(0.01, 2.0),
+              min: 0.01,
+              max: 2.0,
+              divisions: 99,
               onChanged: (v) {
-                setState(() => _scale = v);
+                setState(() {
+                  _scale = v;
+                  _scaleX = v;
+                  _scaleY = v;
+                });
                 final idx = widget.canvas.activeIndex;
-                if (idx != null) widget.canvas.setNestedScaleForLayer(idx, v);
+                if (idx != null) {
+                  widget.canvas.setNestedScaleXYForLayer(idx, _scaleX, _scaleY);
+                }
+              },
+            ),
+            const SizedBox(height: 24),
+            // X Scale slider
+            Text('X Scale: ${(_scaleX * 100).toStringAsFixed(1)}%'),
+            Slider(
+              value: _scaleX.clamp(0.01, 2.0),
+              min: 0.01,
+              max: 2.0,
+              divisions: 99,
+              onChanged: (v) {
+                setState(() => _scaleX = v);
+                final idx = widget.canvas.activeIndex;
+                if (idx != null) {
+                  widget.canvas.setNestedScaleXYForLayer(idx, _scaleX, _scaleY);
+                }
               },
             ),
             const SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                _quickScaleButton('Small', 0.2),
-                _quickScaleButton('Medium', 0.35),
-                _quickScaleButton('Large', 0.5),
-              ],
+            // Y Scale slider
+            Text('Y Scale: ${(_scaleY * 100).toStringAsFixed(1)}%'),
+            Slider(
+              value: _scaleY.clamp(0.01, 2.0),
+              min: 0.01,
+              max: 2.0,
+              divisions: 99,
+              onChanged: (v) {
+                setState(() => _scaleY = v);
+                final idx = widget.canvas.activeIndex;
+                if (idx != null) {
+                  widget.canvas.setNestedScaleXYForLayer(idx, _scaleX, _scaleY);
+                }
+              },
+            ),
+            const SizedBox(height: 16),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  _quickScaleButton('Tiny', 0.05),
+                  const SizedBox(width: 8),
+                  _quickScaleButton('Small', 0.2),
+                  const SizedBox(width: 8),
+                  _quickScaleButton('Medium', 0.5),
+                  const SizedBox(width: 8),
+                  _quickScaleButton('Large', 1.0),
+                  const SizedBox(width: 8),
+                  _quickScaleButton('Huge', 2.0),
+                ],
+              ),
             ),
             const SizedBox(height: 12),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -942,11 +1023,17 @@ class _NestedScaleSheetState extends State<_NestedScaleSheet> {
   Widget _quickScaleButton(String label, double scale) {
     return OutlinedButton(
       onPressed: () {
-        setState(() => _scale = scale);
+        setState(() {
+          _scale = scale;
+          _scaleX = scale;
+          _scaleY = scale;
+        });
         final idx = widget.canvas.activeIndex;
-        if (idx != null) widget.canvas.setNestedScaleForLayer(idx, scale);
+        if (idx != null) {
+          widget.canvas.setNestedScaleXYForLayer(idx, _scaleX, _scaleY);
+        }
       },
-      child: Text(label, style: const TextStyle(fontSize: 12)),
+      child: Text(label, style: const TextStyle(fontSize: 11)),
     );
   }
 }

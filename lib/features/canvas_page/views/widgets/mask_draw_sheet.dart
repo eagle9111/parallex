@@ -253,24 +253,86 @@ class _MaskDrawSheetContentState extends State<_MaskDrawSheetContent> {
                     ),
                     const SizedBox(height: 8),
                     // Mode toggle and stroke width
-                    Row(
-                      children: [
-                        // Mode toggle: Draw / Move / Zoom
-                        SegmentedButton<_Mode>(
-                          segments: const [
-                            ButtonSegment(
-                                value: _Mode.draw, label: Text('Draw')),
-                            ButtonSegment(
-                                value: _Mode.move, label: Text('Move')),
-                            ButtonSegment(
-                                value: _Mode.zoom, label: Text('Zoom')),
-                          ],
-                          selected: {_mode},
-                          onSelectionChanged: (v) =>
-                              setState(() => _mode = v.first),
-                        ),
-                      ],
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          // Mode toggle: Draw / Move / Zoom
+                          SegmentedButton<_Mode>(
+                            segments: const [
+                              ButtonSegment(
+                                  value: _Mode.draw, label: Text('Draw')),
+                              ButtonSegment(
+                                  value: _Mode.move, label: Text('Move')),
+                              ButtonSegment(
+                                  value: _Mode.zoom, label: Text('Zoom')),
+                            ],
+                            selected: {_mode},
+                            onSelectionChanged: (v) =>
+                                setState(() => _mode = v.first),
+                          ),
+                        ],
+                      ),
                     ),
+                    // Overlay preview (if underlay exists) - under the enum buttons
+                    if (_underlay != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Row(
+                          children: [
+                            const Text('Preview: ', style: TextStyle(fontSize: 12)),
+                            GestureDetector(
+                              onTap: () => setState(() =>
+                                  _showMainBackground =
+                                      !_showMainBackground),
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.5),
+                                    width: 2,
+                                  ),
+                                ),
+                                child: SizedBox(
+                                  width: 80,
+                                  height: 80,
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(6),
+                                    child: Stack(
+                                      fit: StackFit.expand,
+                                      children: [
+                                        ImageWidgetForPath(
+                                            _showMainBackground
+                                                ? widget.underlayImagePath!
+                                                : widget.backgroundImagePath),
+                                        if (_points.length > 2 && _canvasSize != null)
+                                          CustomPaint(
+                                            painter: _NormalizedPreviewPainter(
+                                              points: _points,
+                                              canvasSize: _canvasSize!,
+                                              color: Colors.white,
+                                              strokeWidth: _borderWidth,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Tap to toggle preview',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: colors.onSurface.withValues(alpha: 0.6),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     const SizedBox(height: 12),
                     // Thickness only (border color removed).
                     Row(
@@ -376,6 +438,7 @@ class _MaskDrawSheetContentState extends State<_MaskDrawSheetContent> {
                                           : e.localPosition;
                                       final local = _transformController
                                           .toScene(viewportPoint);
+                                      
                                       if (_mode == _Mode.draw) {
                                         if (_activePointerId == null) {
                                           _activePointerId = e.pointer;
@@ -439,44 +502,6 @@ class _MaskDrawSheetContentState extends State<_MaskDrawSheetContent> {
                                     ),
                                   ),
                                 ),
-                              if (_underlay != null && _canvasSize != null)
-                                Positioned(
-                                    top: 8,
-                                    right: 8,
-                                    child: GestureDetector(
-                                      onTap: () => setState(() =>
-                                          _showMainBackground =
-                                              !_showMainBackground),
-                                      child: SizedBox(
-                                        width: 110,
-                                        height: 110,
-                                        child: ClipRRect(
-                                          borderRadius:
-                                              BorderRadius.circular(8),
-                                          child: Stack(
-                                            fit: StackFit.expand,
-                                            children: [
-                                              ImageWidgetForPath(
-                                                  _showMainBackground
-                                                      ? widget
-                                                          .underlayImagePath!
-                                                      : widget
-                                                          .backgroundImagePath),
-                                              CustomPaint(
-                                                painter:
-                                                    _NormalizedPreviewPainter(
-                                                  points: _points,
-                                                  canvasSize: _canvasSize!,
-                                                  color: Colors.white,
-                                                  strokeWidth: _borderWidth,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
                             ],
                           ),
                         ),
@@ -1241,78 +1266,83 @@ class _ImageCropSheetContentState extends State<_ImageCropSheetContent> {
                   children: [
                     Text('Crop',
                         style: Theme.of(context).textTheme.titleMedium),
-                    Row(
-                      children: [
-                        // Revert / Clear button: restore original image for re-cropping
-                        IconButton(
-                          icon: const Icon(Icons.replay),
-                          tooltip: 'Revert to original',
-                          onPressed: () {
-                            final canvas = Provider.of<CanvasController>(
-                                context,
-                                listen: false);
-                            final active = canvas.activeLayer;
-                            if (active == null) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                      content:
-                                          Text('No active layer to revert')));
-                              return;
-                            }
+                    Expanded(
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            // Revert / Clear button: restore original image for re-cropping
+                            IconButton(
+                              icon: const Icon(Icons.replay),
+                              tooltip: 'Revert to original',
+                              onPressed: () {
+                                final canvas = Provider.of<CanvasController>(
+                                    context,
+                                    listen: false);
+                                final active = canvas.activeLayer;
+                                if (active == null) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                          content:
+                                              Text('No active layer to revert')));
+                                  return;
+                                }
 
-                            final original = active.originalAssetPath;
-                            if (original != null && original.isNotEmpty) {
-                              // Restore the layer on the canvas and update the preview so user can re-crop.
-                              canvas.clearActiveLayerCrop();
-                              setState(() {
-                                _backgroundPath =
-                                    canvas.activeLayer?.assetPath ?? original;
-                                _rect = null;
-                                _aspectRatio = null;
-                                _transformController.value = Matrix4.identity();
-                                _maybeSetAspectFromImage();
-                              });
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                      content:
-                                          Text('Reverted to original image')));
-                              return;
-                            }
+                                final original = active.originalAssetPath;
+                                if (original != null && original.isNotEmpty) {
+                                  // Restore the layer on the canvas and update the preview so user can re-crop.
+                                  canvas.clearActiveLayerCrop();
+                                  setState(() {
+                                    _backgroundPath =
+                                        canvas.activeLayer?.assetPath ?? original;
+                                    _rect = null;
+                                    _aspectRatio = null;
+                                    _transformController.value = Matrix4.identity();
+                                    _maybeSetAspectFromImage();
+                                  });
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                          content:
+                                              Text('Reverted to original image')));
+                                  return;
+                                }
 
-                            if (active.maskPoints != null) {
-                              canvas.clearActiveLayerCrop();
-                              setState(() {
-                                _rect = null;
-                              });
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                      content: Text('Cleared crop mask')));
-                              return;
-                            }
+                                if (active.maskPoints != null) {
+                                  canvas.clearActiveLayerCrop();
+                                  setState(() {
+                                    _rect = null;
+                                  });
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                          content: Text('Cleared crop mask')));
+                                  return;
+                                }
 
-                            ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                    content: Text('Nothing to revert')));
-                          },
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                        content: Text('Nothing to revert')));
+                              },
+                            ),
+                            const SizedBox(width: 6),
+                            TextButton(
+                              onPressed: () => _applyAspectRatio(null),
+                              child: const Text('Free'),
+                            ),
+                            TextButton(
+                              onPressed: () => _applyAspectRatio(1.0),
+                              child: const Text('1:1'),
+                            ),
+                            TextButton(
+                              onPressed: () => _applyAspectRatio(3.0 / 2.0),
+                              child: const Text('3:2'),
+                            ),
+                            TextButton(
+                              onPressed: () => _applyAspectRatio(16.0 / 9.0),
+                              child: const Text('16:9'),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 6),
-                        TextButton(
-                          onPressed: () => _applyAspectRatio(null),
-                          child: const Text('Free'),
-                        ),
-                        TextButton(
-                          onPressed: () => _applyAspectRatio(1.0),
-                          child: const Text('1:1'),
-                        ),
-                        TextButton(
-                          onPressed: () => _applyAspectRatio(3.0 / 2.0),
-                          child: const Text('3:2'),
-                        ),
-                        TextButton(
-                          onPressed: () => _applyAspectRatio(16.0 / 9.0),
-                          child: const Text('16:9'),
-                        ),
-                      ],
+                      ),
                     ),
                   ],
                 ),

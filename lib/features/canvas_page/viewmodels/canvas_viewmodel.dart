@@ -385,8 +385,9 @@ class CanvasController extends ChangeNotifier {
   void setNestedOffsetForLayer(int index, double x, double y) {
     if (index < 0 || index >= _layers.length) return;
     saveState();
-    _layers[index].nestedOffsetX = x.clamp(0.0, 1.0);
-    _layers[index].nestedOffsetY = y.clamp(0.0, 1.0);
+    // Remove clamp to allow free positioning - images can be moved anywhere including off-screen
+    _layers[index].nestedOffsetX = x;
+    _layers[index].nestedOffsetY = y;
     notifyListeners();
   }
 
@@ -394,7 +395,21 @@ class CanvasController extends ChangeNotifier {
   void setNestedScaleForLayer(int index, double scale) {
     if (index < 0 || index >= _layers.length) return;
     saveState();
-    _layers[index].nestedScale = scale.clamp(0.05, 1.5);
+    _layers[index].nestedScale = scale.clamp(0.01, 2.0);
+    // Also update X, Y scales to match for backward compatibility
+    _layers[index].nestedScaleX = scale.clamp(0.01, 2.0);
+    _layers[index].nestedScaleY = scale.clamp(0.01, 2.0);
+    notifyListeners();
+  }
+
+  /// Set per-layer nested scale X, Y separately.
+  void setNestedScaleXYForLayer(int index, double scaleX, double scaleY) {
+    if (index < 0 || index >= _layers.length) return;
+    saveState();
+    _layers[index].nestedScaleX = scaleX.clamp(0.01, 2.0);
+    _layers[index].nestedScaleY = scaleY.clamp(0.01, 2.0);
+    // Update unified scale to average of X and Y for backward compatibility
+    _layers[index].nestedScale = ((scaleX + scaleY) / 2).clamp(0.01, 2.0);
     notifyListeners();
   }
 
@@ -407,7 +422,7 @@ class CanvasController extends ChangeNotifier {
   
   void setNestedScale(double scale) {
     saveState();
-    _nestedScale = scale.clamp(0.05, 1.5);
+    _nestedScale = scale.clamp(0.01, 2.0);
     notifyListeners();
   }
   

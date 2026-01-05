@@ -33,6 +33,8 @@ class CanvasImage {
   double nestedOffsetX;
   double nestedOffsetY;
   double nestedScale;
+  double nestedScaleX;
+  double nestedScaleY;
  
   /// If the layer has been destructively cropped, this stores the original image path
   /// so re-opening the crop editor shows the original source for re-cropping.
@@ -53,6 +55,8 @@ class CanvasImage {
     this.nestedOffsetX = 0.5,
     this.nestedOffsetY = 0.5,
     this.nestedScale = 0.35,
+    this.nestedScaleX = 0.35,
+    this.nestedScaleY = 0.35,
   });
 }
 
