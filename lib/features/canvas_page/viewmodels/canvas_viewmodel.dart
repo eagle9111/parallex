@@ -328,6 +328,17 @@ class CanvasController extends ChangeNotifier {
   double get nestedOffsetX => _nestedOffsetX;
   double get nestedOffsetY => _nestedOffsetY;
   double get nestedScale => _nestedScale;
+
+  // Runtime rendered canvas size (logical pixels) as reported by the UI.
+  Size? _renderedCanvasSize;
+  Size? get renderedCanvasSize => _renderedCanvasSize;
+
+  /// Update the last known rendered canvas size. This does NOT notify listeners
+  /// to avoid redundant rebuild loops between layout and consumers.
+  void updateRenderedCanvasSize(Size size) {
+    if (_renderedCanvasSize == size) return;
+    _renderedCanvasSize = size;
+  }
   
   /// Per-layer accessors: return the per-layer nested values if present, otherwise fall back to controller defaults.
   double nestedOffsetXForIndex(int? index) {

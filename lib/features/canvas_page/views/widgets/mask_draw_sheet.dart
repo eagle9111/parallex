@@ -17,7 +17,10 @@ Future<void> showMaskDrawSheet({
   String? underlayImagePath,
   double topImageOpacity = 0.92,
   double? targetAspectRatio,
-  required void Function(List<Offset>? normalizedPoints, Color borderColor, double borderWidth) onDone,
+  Size? targetCanvasSize,
+  required void Function(
+          List<Offset>? normalizedPoints, Color borderColor, double borderWidth)
+      onDone,
   double initialBorderWidth = 3.0,
 }) async {
   await showModalBottomSheet(
@@ -30,6 +33,7 @@ Future<void> showMaskDrawSheet({
         underlayImagePath: underlayImagePath,
         topImageOpacity: topImageOpacity,
         targetAspectRatio: targetAspectRatio,
+        targetCanvasSize: targetCanvasSize,
         onDone: onDone,
         initialBorderWidth: initialBorderWidth,
       );
@@ -42,7 +46,10 @@ class _MaskDrawSheetContent extends StatefulWidget {
   final String? underlayImagePath;
   final double topImageOpacity;
   final double? targetAspectRatio;
-  final void Function(List<Offset>? normalizedPoints, Color borderColor, double borderWidth) onDone;
+  final Size? targetCanvasSize;
+  final void Function(
+          List<Offset>? normalizedPoints, Color borderColor, double borderWidth)
+      onDone;
   final double initialBorderWidth;
 
   const _MaskDrawSheetContent({
@@ -50,6 +57,7 @@ class _MaskDrawSheetContent extends StatefulWidget {
     this.underlayImagePath,
     this.topImageOpacity = 0.92,
     this.targetAspectRatio,
+    this.targetCanvasSize,
     required this.onDone,
     required this.initialBorderWidth,
   });
@@ -61,7 +69,8 @@ class _MaskDrawSheetContent extends StatefulWidget {
 class _MaskDrawSheetContentState extends State<_MaskDrawSheetContent> {
   final List<Offset> _points = [];
   final List<List<Offset>> _undoStack = [];
-  final TransformationController _transformController = TransformationController();
+  final TransformationController _transformController =
+      TransformationController();
   // Mode: Draw / Move mask / Zoom (pan/zoom image)
   _Mode _mode = _Mode.draw;
   // No legacy draw stroke constant needed — preview uses the selected border width.
@@ -100,7 +109,9 @@ class _MaskDrawSheetContentState extends State<_MaskDrawSheetContent> {
         // For network images, skip intrinsic sizing (could fetch bytes but avoid network here).
         return;
       } else if (path.startsWith('/') || path.startsWith('file://')) {
-        final filePath = path.startsWith('file://') ? path.replaceFirst('file://', '') : path;
+        final filePath = path.startsWith('file://')
+            ? path.replaceFirst('file://', '')
+            : path;
         final bytes = await File(filePath).readAsBytes();
         final codec = await ui.instantiateImageCodec(bytes);
         final frame = await codec.getNextFrame();
@@ -177,7 +188,8 @@ class _MaskDrawSheetContentState extends State<_MaskDrawSheetContent> {
     final width = _canvasSize!.width;
     final height = _canvasSize!.height;
     final normalized = _points
-        .map((p) => Offset((p.dx / width).clamp(0.0, 1.0), (p.dy / height).clamp(0.0, 1.0)))
+        .map((p) => Offset(
+            (p.dx / width).clamp(0.0, 1.0), (p.dy / height).clamp(0.0, 1.0)))
         .toList();
 
     // Apply mask without a colored border — border color removed per UX request.
@@ -188,405 +200,327 @@ class _MaskDrawSheetContentState extends State<_MaskDrawSheetContent> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    
+
     return DraggableScrollableSheet(
-        initialChildSize: 0.9,
-        minChildSize: 0.5,
-        maxChildSize: 0.95,
-        builder: (_, controller) {
-          return Container(
-            decoration: BoxDecoration(
-              color: Theme.of(context).scaffoldBackgroundColor,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-            ),
-            child: Column(
-              children: [
-                // Header with controls
-                Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    children: [
-                      // Title and clear button
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text('Draw Mask', style: Theme.of(context).textTheme.titleMedium),
-                          Row(
-                            children: [
-                              // Undo button
-                              IconButton(
-                                icon: Icon(
-                                  Icons.undo,
-                                  color: _undoStack.isNotEmpty 
-                                    ? colors.primary 
-                                    : colors.onSurface.withValues(alpha: 0.3),
-                                ),
-                                onPressed: _undoStack.isNotEmpty ? _undo : null,
-                                tooltip: 'Undo',
-                              ),
-                              // Clear button
-                              IconButton(
-                                icon: Icon(Icons.delete_outline, color: colors.error),
-                                onPressed: () {
-                                  _saveToUndo();
-                                  setState(() => _points.clear());
-                                },
-                                tooltip: 'Clear all',
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      // Mode toggle and stroke width
-                      Row(
-                        children: [
-                          // Mode toggle: Draw / Move / Zoom
-                          SegmentedButton<_Mode>(
-                            segments: const [
-                              ButtonSegment(value: _Mode.draw, label: Text('Draw')),
-                              ButtonSegment(value: _Mode.move, label: Text('Move')),
-                              ButtonSegment(value: _Mode.zoom, label: Text('Zoom')),
-                            ],
-                            selected: {_mode},
-                            onSelectionChanged: (v) => setState(() => _mode = v.first),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      // Thickness only (border color removed).
-                      Row(
-                        children: [
-                          const SizedBox(width: 4),
-                          const Text('Thickness'),
-                          Expanded(
-                            child: Slider(
-                              value: _borderWidth,
-                              min: 1,
-                              max: 12,
-                              divisions: 11,
-                              onChanged: (v) => setState(() => _borderWidth = v),
-                            ),
-                          ),
-                          Text(_borderWidth.toStringAsFixed(1)),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                
-                // Drawing area — image now fills either the available area or a fixed aspect box
-                // when `targetAspectRatio` is provided. Gesture area and painter are positioned to
-                // exactly match the displayed image area.
-                Expanded(
-                  child: LayoutBuilder(builder: (ctx, constraints) {
-                    final availW = constraints.maxWidth;
-                    final availH = constraints.maxHeight;
-
-                    // If we were able to determine the intrinsic logical size of the image,
-                    // prefer showing the image at its natural logical size (clamped to available space)
-                    // so drawing coordinates map 1:1 with the mask editor.
-                    if (_intrinsicLogicalSize != null) {
-                      final intrinsic = _intrinsicLogicalSize!;
-                      final scale = math.min(availW / intrinsic.width, availH / intrinsic.height).clamp(0.0, 1.0);
-                      final displayW = intrinsic.width * scale;
-                      final displayH = intrinsic.height * scale;
-                      _canvasSize = Size(displayW, displayH);
-
-                      return Center(
-                        child: SizedBox(
-                          width: displayW,
-                          height: displayH,
-                          child: ClipRect(
-                            child: InteractiveViewer(
-                              transformationController: _transformController,
-                              panEnabled: _mode != _Mode.draw,
-                              scaleEnabled: _mode == _Mode.zoom,
-                              minScale: 1.0,
-                              maxScale: 8.0,
-                              key: _viewerKey,
-                              child: Stack(
-                                children: [
-                                  Positioned.fill(
-                                    child: ImageWidgetForPath(
-                                      _showMainBackground ? widget.backgroundImagePath : (widget.underlayImagePath ?? widget.backgroundImagePath),
-                                    ),
-                                  ),
-                                  if (_points.length > 2)
-                                    Positioned.fill(
-                                      child: IgnorePointer(
-                                        child: CustomPaint(
-                                          painter: _OutsideDimPainter(points: _points, color: Colors.black.withValues(alpha: 0.45)),
-                                        ),
-                                      ),
-                                    ),
-                                  Positioned.fill(
-                                    child: Listener(
-                                      behavior: HitTestBehavior.opaque,
-                                      onPointerDown: (e) {
-                                        final renderBox = _viewerKey.currentContext?.findRenderObject() as RenderBox?;
-                                        final viewportPoint = renderBox != null ? renderBox.globalToLocal(e.position) : e.localPosition;
-                                        final local = _transformController.toScene(viewportPoint);
-                                        if (_mode == _Mode.draw) {
-                                          if (_activePointerId == null) {
-                                            _activePointerId = e.pointer;
-                                            _saveToUndo();
-                                            _addPoint(local);
-                                          }
-                                          return;
-                                        }
-                                        if (_mode == _Mode.move && _points.length > 2) {
-                                          _startMoveDrag = local;
-                                        }
-                                      },
-                                      onPointerMove: (e) {
-                                        final renderBox = _viewerKey.currentContext?.findRenderObject() as RenderBox?;
-                                        final viewportPoint = renderBox != null ? renderBox.globalToLocal(e.position) : e.localPosition;
-                                        final local = _transformController.toScene(viewportPoint);
-                                        if (_mode == _Mode.draw) {
-                                          if (_activePointerId == e.pointer) {
-                                            _addPoint(local);
-                                          }
-                                          return;
-                                        }
-                                        if (_mode == _Mode.move && _points.length > 0 && _startMoveDrag != null) {
-                                          final delta = local - _startMoveDrag!;
-                                          setState(() {
-                                            for (int i = 0; i < _points.length; i++) {
-                                              _points[i] = _points[i] + delta;
-                                            }
-                                            _startMoveDrag = local;
-                                          });
-                                        }
-                                      },
-                                      onPointerUp: (e) {
-                                        if (_mode == _Mode.draw && _activePointerId == e.pointer) {
-                                          _activePointerId = null;
-                                        }
-                                        _startMoveDrag = null;
-                                      },
-                                      child: IgnorePointer(
-                                        ignoring: false,
-                                        child: CustomPaint(
-                                          size: _canvasSize ?? Size(displayW, displayH),
-                                          painter: _DrawPainter(
-                                            points: _points,
-                                            color: Colors.white,
-                                            strokeWidth: _borderWidth,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  if (_underlay != null && _canvasSize != null)
-                                    Positioned(
-                                      top: 8,
-                                      right: 8,
-                                      child: GestureDetector(
-                                        onTap: () => setState(() => _showMainBackground = !_showMainBackground),
-                                        child: SizedBox(
-                                          width: 110,
-                                          height: 110,
-                                          child: ClipRRect(
-                                            borderRadius: BorderRadius.circular(8),
-                                            child: Stack(
-                                              fit: StackFit.expand,
-                                              children: [
-                                                ImageWidgetForPath(_showMainBackground ? widget.underlayImagePath! : widget.backgroundImagePath),
-                                                CustomPaint(
-                                                  painter: _NormalizedPreviewPainter(
-                                                    points: _points,
-                                                    canvasSize: _canvasSize!,
-                                                    color: Colors.white,
-                                                    strokeWidth: _borderWidth,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    }
-
-                    // Default: freeform full area drawing
-                    _canvasSize = Size(availW, availH);
-                    return ClipRect(
-                      child: InteractiveViewer(
-                        transformationController: _transformController,
-                        // Move should allow panning but not scaling; zoom mode enables scaling.
-                        panEnabled: _mode != _Mode.draw,
-                        scaleEnabled: _mode == _Mode.zoom,
-                        minScale: 1.0,
-                        maxScale: 8.0,
-                        child: Stack(
+      initialChildSize: 0.9,
+      minChildSize: 0.5,
+      maxChildSize: 0.95,
+      builder: (_, controller) {
+        return Container(
+          decoration: BoxDecoration(
+            color: Theme.of(context).scaffoldBackgroundColor,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+          ),
+          child: Column(
+            children: [
+              // Header with controls
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  children: [
+                    // Title and clear button
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('Draw Mask',
+                            style: Theme.of(context).textTheme.titleMedium),
+                        Row(
                           children: [
-                            // Main image: show either the backgroundImagePath (usually original/pre-crop)
-                            // or the underlay (current image) if available and toggled by the user.
-                            Positioned.fill(
-                              child: ImageWidgetForPath(
-                                _showMainBackground ? widget.backgroundImagePath : (widget.underlayImagePath ?? widget.backgroundImagePath),
+                            // Undo button
+                            IconButton(
+                              icon: Icon(
+                                Icons.undo,
+                                color: _undoStack.isNotEmpty
+                                    ? colors.primary
+                                    : colors.onSurface.withValues(alpha: 0.3),
                               ),
+                              onPressed: _undoStack.isNotEmpty ? _undo : null,
+                              tooltip: 'Undo',
                             ),
-
-                            // Dim outside when polygon exists
-                            if (_points.length > 2)
-                              Positioned.fill(
-                                child: IgnorePointer(
-                                  child: CustomPaint(
-                                    painter: _OutsideDimPainter(points: _points, color: Colors.black.withValues(alpha: 0.45)),
-                                  ),
-                                ),
-                              ),
-
-                            // Drawing / move layer
-                            Positioned.fill(
-                              child: Listener(
-                                behavior: HitTestBehavior.opaque,
-                                      onPointerDown: (e) {
-                                  // Convert viewport coordinates to scene (child) coordinates so drawing
-                                  // remains correct regardless of the current transform.
-                                  final renderBox = _viewerKey.currentContext?.findRenderObject() as RenderBox?;
-                                  final viewportPoint = renderBox != null ? renderBox.globalToLocal(e.position) : e.localPosition;
-                                  final local = _transformController.toScene(viewportPoint);
-                                  if (_mode == _Mode.draw) {
-                                    // Only start a stroke for the first pointer; ignore additional touches.
-                                    if (_activePointerId == null) {
-                                      _activePointerId = e.pointer;
-                                      _saveToUndo();
-                                      _addPoint(local);
-                                    }
-                                    return;
-                                  }
-                                  if (_mode == _Mode.move && _points.length > 2) {
-                                    _startMoveDrag = local;
-                                  }
-                                },
-                                onPointerMove: (e) {
-                                  final renderBox = _viewerKey.currentContext?.findRenderObject() as RenderBox?;
-                                  final viewportPoint = renderBox != null ? renderBox.globalToLocal(e.position) : e.localPosition;
-                                  final local = _transformController.toScene(viewportPoint);
-                                  if (_mode == _Mode.draw) {
-                                    // Only handle moves from the active drawing pointer.
-                                    if (_activePointerId == e.pointer) {
-                                      _addPoint(local);
-                                    }
-                                    return;
-                                  }
-                                  if (_mode == _Mode.move && _points.length > 0 && _startMoveDrag != null) {
-                                    final delta = local - _startMoveDrag!;
-                                    setState(() {
-                                      for (int i = 0; i < _points.length; i++) {
-                                        _points[i] = _points[i] + delta;
-                                      }
-                                      _startMoveDrag = local;
-                                    });
-                                  }
-                                },
-                                onPointerUp: (e) {
-                                  // Clear active pointer when it ends.
-                                  if (_mode == _Mode.draw && _activePointerId == e.pointer) {
-                                    _activePointerId = null;
-                                  }
-                                  _startMoveDrag = null;
-                                },
-                                child: IgnorePointer(
-                                  ignoring: false,
-                                  child: CustomPaint(
-                                    size: _canvasSize ?? Size(availW, availH),
-                                    painter: _DrawPainter(
-                                      points: _points,
-                                      color: Colors.white,
-                                      strokeWidth: _borderWidth,
-                                    ),
-                                  ),
-                                ),
-                              ),
+                            // Clear button
+                            IconButton(
+                              icon: Icon(Icons.delete_outline,
+                                  color: colors.error),
+                              onPressed: () {
+                                _saveToUndo();
+                                setState(() => _points.clear());
+                              },
+                              tooltip: 'Clear all',
                             ),
-
-                            // Tappable overlay preview (top-right) that shows the alternate image (the one not shown main).
-                            if (_underlay != null && _canvasSize != null)
-                              Positioned(
-                                top: 8,
-                                right: 8,
-                                child: GestureDetector(
-                                  onTap: () {
-                                    // Toggle which image is shown as the main canvas without resetting transforms.
-                                    setState(() => _showMainBackground = !_showMainBackground);
-                                  },
-                                  child: SizedBox(
-                                    width: 110,
-                                    height: 110,
-                                    child: ClipRRect(
-                                      borderRadius: BorderRadius.circular(8),
-                                      child: Stack(
-                                        fit: StackFit.expand,
-                                        children: [
-                                          // Show the alternate image (if main shows background, preview shows underlay and vice-versa).
-                                          ImageWidgetForPath(_showMainBackground ? widget.underlayImagePath! : widget.backgroundImagePath),
-                                          // Mirror the drawn stroke in the overlay using same normalized mapping.
-                                          CustomPaint(
-                                            painter: _NormalizedPreviewPainter(
-                                              points: _points,
-                                              canvasSize: _canvasSize!,
-                                              color: Colors.white,
-                                              strokeWidth: _borderWidth,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
                           ],
                         ),
-                      ),
-                    );
-                  }),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    // Mode toggle and stroke width
+                    Row(
+                      children: [
+                        // Mode toggle: Draw / Move / Zoom
+                        SegmentedButton<_Mode>(
+                          segments: const [
+                            ButtonSegment(
+                                value: _Mode.draw, label: Text('Draw')),
+                            ButtonSegment(
+                                value: _Mode.move, label: Text('Move')),
+                            ButtonSegment(
+                                value: _Mode.zoom, label: Text('Zoom')),
+                          ],
+                          selected: {_mode},
+                          onSelectionChanged: (v) =>
+                              setState(() => _mode = v.first),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    // Thickness only (border color removed).
+                    Row(
+                      children: [
+                        const SizedBox(width: 4),
+                        const Text('Thickness'),
+                        Expanded(
+                          child: Slider(
+                            value: _borderWidth,
+                            min: 1,
+                            max: 12,
+                            divisions: 11,
+                            onChanged: (v) => setState(() => _borderWidth = v),
+                          ),
+                        ),
+                        Text(_borderWidth.toStringAsFixed(1)),
+                      ],
+                    ),
+                  ],
                 ),
-                
-                // Hint text
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Text(
-                    _mode == _Mode.draw
+              ),
+
+              // Drawing area — image now fills either the available area or a fixed aspect box
+              // when `targetAspectRatio` is provided. Gesture area and painter are positioned to
+              // exactly match the displayed image area.
+              Expanded(
+                child: LayoutBuilder(builder: (ctx, constraints) {
+                  final availW = constraints.maxWidth;
+                  final availH = constraints.maxHeight;
+
+                  // Use targetCanvasSize if provided (actual canvas size), otherwise calculate from aspect ratio
+                  Size logicalCanvasSize;
+                  if (widget.targetCanvasSize != null) {
+                    logicalCanvasSize = widget.targetCanvasSize!;
+                  } else if (widget.targetAspectRatio != null) {
+                    // Calculate a standard logical size based on aspect ratio (1000px for longer dimension)
+                    const double baseSize = 1000.0;
+                    if (widget.targetAspectRatio! >= 1.0) {
+                      logicalCanvasSize = Size(baseSize, baseSize / widget.targetAspectRatio!);
+                    } else {
+                      logicalCanvasSize = Size(baseSize * widget.targetAspectRatio!, baseSize);
+                    }
+                  } else if (_intrinsicLogicalSize != null) {
+                    // Fallback to intrinsic image size if no canvas size/aspect ratio provided
+                    logicalCanvasSize = _intrinsicLogicalSize!;
+                  } else {
+                    // Final fallback: use available space
+                    logicalCanvasSize = Size(availW, availH);
+                  }
+                  
+                  // Scale the logical canvas size to fit available space while maintaining aspect ratio
+                  final scale = math.min(
+                    availW / logicalCanvasSize.width,
+                    availH / logicalCanvasSize.height,
+                  ).clamp(0.0, 1.0);
+                  
+                  final displayW = logicalCanvasSize.width * scale;
+                  final displayH = logicalCanvasSize.height * scale;
+                  _canvasSize = Size(displayW, displayH);
+
+                  return Center(
+                    child: SizedBox(
+                      width: displayW,
+                      height: displayH,
+                      child: ClipRect(
+                        child: InteractiveViewer(
+                          transformationController: _transformController,
+                          panEnabled: _mode != _Mode.draw,
+                          scaleEnabled: _mode == _Mode.zoom,
+                          minScale: 1.0,
+                          maxScale: 8.0,
+                          key: _viewerKey,
+                          child: Stack(
+                            children: [
+                              Positioned.fill(
+                                  child: ImageWidgetForPath(
+                                    _showMainBackground
+                                        ? widget.backgroundImagePath
+                                        : (widget.underlayImagePath ??
+                                            widget.backgroundImagePath),
+                                  ),
+                                ),
+                              if (_points.length > 2)
+                                Positioned.fill(
+                                    child: IgnorePointer(
+                                      child: CustomPaint(
+                                        painter: _OutsideDimPainter(
+                                            points: _points,
+                                            color: Colors.black
+                                                .withValues(alpha: 0.45)),
+                                      ),
+                                    ),
+                                  ),
+                              Positioned.fill(
+                                  child: Listener(
+                                    behavior: HitTestBehavior.opaque,
+                                    onPointerDown: (e) {
+                                      final renderBox = _viewerKey
+                                          .currentContext
+                                          ?.findRenderObject() as RenderBox?;
+                                      final viewportPoint = renderBox != null
+                                          ? renderBox.globalToLocal(e.position)
+                                          : e.localPosition;
+                                      final local = _transformController
+                                          .toScene(viewportPoint);
+                                      if (_mode == _Mode.draw) {
+                                        if (_activePointerId == null) {
+                                          _activePointerId = e.pointer;
+                                          _saveToUndo();
+                                          _addPoint(local);
+                                        }
+                                        return;
+                                      }
+                                      if (_mode == _Mode.move &&
+                                          _points.length > 2) {
+                                        _startMoveDrag = local;
+                                      }
+                                    },
+                                    onPointerMove: (e) {
+                                      final renderBox = _viewerKey
+                                          .currentContext
+                                          ?.findRenderObject() as RenderBox?;
+                                      final viewportPoint = renderBox != null
+                                          ? renderBox.globalToLocal(e.position)
+                                          : e.localPosition;
+                                      final local = _transformController
+                                          .toScene(viewportPoint);
+                                      if (_mode == _Mode.draw) {
+                                        if (_activePointerId == e.pointer) {
+                                          _addPoint(local);
+                                        }
+                                        return;
+                                      }
+                                      if (_mode == _Mode.move &&
+                                          _points.length > 0 &&
+                                          _startMoveDrag != null) {
+                                        final delta = local - _startMoveDrag!;
+                                        setState(() {
+                                          for (int i = 0;
+                                              i < _points.length;
+                                              i++) {
+                                            _points[i] = _points[i] + delta;
+                                          }
+                                          _startMoveDrag = local;
+                                        });
+                                      }
+                                    },
+                                    onPointerUp: (e) {
+                                      if (_mode == _Mode.draw &&
+                                          _activePointerId == e.pointer) {
+                                        _activePointerId = null;
+                                      }
+                                      _startMoveDrag = null;
+                                    },
+                                    child: IgnorePointer(
+                                      ignoring: false,
+                                      child: CustomPaint(
+                                        size: _canvasSize ??
+                                            Size(displayW, displayH),
+                                        painter: _DrawPainter(
+                                          points: _points,
+                                          color: Colors.white,
+                                          strokeWidth: _borderWidth,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              if (_underlay != null && _canvasSize != null)
+                                Positioned(
+                                    top: 8,
+                                    right: 8,
+                                    child: GestureDetector(
+                                      onTap: () => setState(() =>
+                                          _showMainBackground =
+                                              !_showMainBackground),
+                                      child: SizedBox(
+                                        width: 110,
+                                        height: 110,
+                                        child: ClipRRect(
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                          child: Stack(
+                                            fit: StackFit.expand,
+                                            children: [
+                                              ImageWidgetForPath(
+                                                  _showMainBackground
+                                                      ? widget
+                                                          .underlayImagePath!
+                                                      : widget
+                                                          .backgroundImagePath),
+                                              CustomPaint(
+                                                painter:
+                                                    _NormalizedPreviewPainter(
+                                                  points: _points,
+                                                  canvasSize: _canvasSize!,
+                                                  color: Colors.white,
+                                                  strokeWidth: _borderWidth,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              ),
+
+              // Hint text
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Text(
+                  _mode == _Mode.draw
                       ? 'Draw a shape to mask the image'
                       : _mode == _Mode.move
-                        ? 'Drag to move the drawn shape'
-                        : 'Pinch to zoom, drag to pan',
-                    style: TextStyle(
-                      color: colors.onSurface.withValues(alpha: 0.6),
-                      fontSize: 12,
+                          ? 'Drag to move the drawn shape'
+                          : 'Pinch to zoom, drag to pan',
+                  style: TextStyle(
+                    color: colors.onSurface.withValues(alpha: 0.6),
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+
+              // Done button
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: _finish,
+                    icon: const Icon(Icons.check),
+                    label: const Text('Apply Mask'),
+                    style: ElevatedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
                   ),
                 ),
-                
-                // Done button
-                Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      onPressed: _finish,
-                      icon: const Icon(Icons.check),
-                      label: const Text('Apply Mask'),
-                      style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
@@ -615,7 +549,9 @@ Future<void> showRectCropSheet({
   required String backgroundImagePath,
   String? underlayImagePath,
   double topImageOpacity = 0.92,
-  required void Function(List<Offset>? normalizedPoints, Color borderColor, double borderWidth) onDone,
+  required void Function(
+          List<Offset>? normalizedPoints, Color borderColor, double borderWidth)
+      onDone,
   double initialBorderWidth = 3.0,
 }) async {
   await showModalBottomSheet(
@@ -638,7 +574,9 @@ class _RectCropSheetContent extends StatefulWidget {
   final String backgroundImagePath;
   final String? underlayImagePath;
   final double topImageOpacity;
-  final void Function(List<Offset>? normalizedPoints, Color borderColor, double borderWidth) onDone;
+  final void Function(
+          List<Offset>? normalizedPoints, Color borderColor, double borderWidth)
+      onDone;
   final double initialBorderWidth;
 
   const _RectCropSheetContent({
@@ -654,13 +592,15 @@ class _RectCropSheetContent extends StatefulWidget {
 }
 
 enum _DragMode { none, drawing, moving, resizing }
+
 enum _HandlePosition { none, topLeft, topRight, bottomRight, bottomLeft }
 
 class _RectCropSheetContentState extends State<_RectCropSheetContent> {
   Rect? _rect;
   Size? _canvasSize;
   double _borderWidth = 3.0;
-  final TransformationController _transformController = TransformationController();
+  final TransformationController _transformController =
+      TransformationController();
 
   // Interaction state
   _DragMode _dragMode = _DragMode.none;
@@ -695,7 +635,6 @@ class _RectCropSheetContentState extends State<_RectCropSheetContent> {
     });
   }
 
-
   void _updateMove(Offset pos) {
     if (_rect == null) return;
     final dx = pos.dx - (_lastLocal?.dx ?? pos.dx);
@@ -713,7 +652,6 @@ class _RectCropSheetContentState extends State<_RectCropSheetContent> {
       _lastLocal = pos;
     });
   }
-
 
   void _updateResize(Offset pos) {
     if (_rect == null) return;
@@ -752,8 +690,6 @@ class _RectCropSheetContentState extends State<_RectCropSheetContent> {
     });
   }
 
- 
-
   void _finish() {
     if (_rect == null || _canvasSize == null) {
       widget.onDone(null, Colors.transparent, _borderWidth);
@@ -763,10 +699,14 @@ class _RectCropSheetContentState extends State<_RectCropSheetContent> {
     final w = _canvasSize!.width;
     final h = _canvasSize!.height;
     final normalized = [
-      Offset((_rect!.left / w).clamp(0.0, 1.0), (_rect!.top / h).clamp(0.0, 1.0)), // tl
-      Offset((_rect!.right / w).clamp(0.0, 1.0), (_rect!.top / h).clamp(0.0, 1.0)), // tr
-      Offset((_rect!.right / w).clamp(0.0, 1.0), (_rect!.bottom / h).clamp(0.0, 1.0)), // br
-      Offset((_rect!.left / w).clamp(0.0, 1.0), (_rect!.bottom / h).clamp(0.0, 1.0)), // bl
+      Offset((_rect!.left / w).clamp(0.0, 1.0),
+          (_rect!.top / h).clamp(0.0, 1.0)), // tl
+      Offset((_rect!.right / w).clamp(0.0, 1.0),
+          (_rect!.top / h).clamp(0.0, 1.0)), // tr
+      Offset((_rect!.right / w).clamp(0.0, 1.0),
+          (_rect!.bottom / h).clamp(0.0, 1.0)), // br
+      Offset((_rect!.left / w).clamp(0.0, 1.0),
+          (_rect!.bottom / h).clamp(0.0, 1.0)), // bl
     ];
     widget.onDone(normalized, Colors.transparent, _borderWidth);
     Navigator.pop(context);
@@ -793,7 +733,8 @@ class _RectCropSheetContentState extends State<_RectCropSheetContent> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Crop', style: Theme.of(context).textTheme.titleMedium),
+                    Text('Crop',
+                        style: Theme.of(context).textTheme.titleMedium),
                     Row(
                       children: [
                         IconButton(
@@ -829,7 +770,8 @@ class _RectCropSheetContentState extends State<_RectCropSheetContent> {
               const SizedBox(height: 8),
               Expanded(
                 child: LayoutBuilder(builder: (ctx, constraints) {
-                  _canvasSize = Size(constraints.maxWidth, constraints.maxHeight);
+                  _canvasSize =
+                      Size(constraints.maxWidth, constraints.maxHeight);
                   return ClipRect(
                     child: InteractiveViewer(
                       transformationController: _transformController,
@@ -840,22 +782,29 @@ class _RectCropSheetContentState extends State<_RectCropSheetContent> {
                       child: Stack(
                         children: [
                           if (widget.underlayImagePath != null)
-                            Positioned.fill(child: ImageWidgetForPath(widget.underlayImagePath!)),
+                            Positioned.fill(
+                                child: ImageWidgetForPath(
+                                    widget.underlayImagePath!)),
                           if (widget.underlayImagePath != null)
                             Positioned.fill(
                               child: Opacity(
                                 opacity: widget.topImageOpacity,
-                                child: ImageWidgetForPath(widget.backgroundImagePath),
+                                child: ImageWidgetForPath(
+                                    widget.backgroundImagePath),
                               ),
                             )
                           else
-                            Positioned.fill(child: ImageWidgetForPath(widget.backgroundImagePath)),
+                            Positioned.fill(
+                                child: ImageWidgetForPath(
+                                    widget.backgroundImagePath)),
                           // Overlay and selection visuals
                           if (_rect != null)
                             Positioned.fill(
                               child: IgnorePointer(
                                 child: CustomPaint(
-                                  painter: _RectOutsideDimPainter(rect: _rect!, color: Colors.black.withOpacity(0.45)),
+                                  painter: _RectOutsideDimPainter(
+                                      rect: _rect!,
+                                      color: Colors.black.withOpacity(0.45)),
                                 ),
                               ),
                             ),
@@ -863,7 +812,8 @@ class _RectCropSheetContentState extends State<_RectCropSheetContent> {
                             Positioned.fill(
                               child: IgnorePointer(
                                 child: CustomPaint(
-                                  painter: _RectOutlinePainter(rect: _rect!, strokeWidth: _borderWidth),
+                                  painter: _RectOutlinePainter(
+                                      rect: _rect!, strokeWidth: _borderWidth),
                                 ),
                               ),
                             ),
@@ -872,7 +822,8 @@ class _RectCropSheetContentState extends State<_RectCropSheetContent> {
                             child: GestureDetector(
                               behavior: HitTestBehavior.opaque,
                               onPanStart: (e) {
-                                final local = _transformController.toScene(e.localPosition);
+                                final local = _transformController
+                                    .toScene(e.localPosition);
                                 if (_rect == null) {
                                   _startDrawing(local);
                                   return;
@@ -880,14 +831,24 @@ class _RectCropSheetContentState extends State<_RectCropSheetContent> {
                                 // hit-test handles (inline to avoid cross-class helper)
                                 final handleSize = 20.0;
                                 final topLeft = Offset(_rect!.left, _rect!.top);
-                                final topRight = Offset(_rect!.right, _rect!.top);
-                                final bottomRight = Offset(_rect!.right, _rect!.bottom);
-                                final bottomLeft = Offset(_rect!.left, _rect!.bottom);
+                                final topRight =
+                                    Offset(_rect!.right, _rect!.top);
+                                final bottomRight =
+                                    Offset(_rect!.right, _rect!.bottom);
+                                final bottomLeft =
+                                    Offset(_rect!.left, _rect!.bottom);
                                 _HandlePosition handle = _HandlePosition.none;
-                                if ((local - topLeft).distance <= handleSize) handle = _HandlePosition.topLeft;
-                                else if ((local - topRight).distance <= handleSize) handle = _HandlePosition.topRight;
-                                else if ((local - bottomRight).distance <= handleSize) handle = _HandlePosition.bottomRight;
-                                else if ((local - bottomLeft).distance <= handleSize) handle = _HandlePosition.bottomLeft;
+                                if ((local - topLeft).distance <= handleSize)
+                                  handle = _HandlePosition.topLeft;
+                                else if ((local - topRight).distance <=
+                                    handleSize)
+                                  handle = _HandlePosition.topRight;
+                                else if ((local - bottomRight).distance <=
+                                    handleSize)
+                                  handle = _HandlePosition.bottomRight;
+                                else if ((local - bottomLeft).distance <=
+                                    handleSize)
+                                  handle = _HandlePosition.bottomLeft;
 
                                 if (handle != _HandlePosition.none) {
                                   setState(() {
@@ -910,7 +871,8 @@ class _RectCropSheetContentState extends State<_RectCropSheetContent> {
                                 _startDrawing(local);
                               },
                               onPanUpdate: (e) {
-                                final local = _transformController.toScene(e.localPosition);
+                                final local = _transformController
+                                    .toScene(e.localPosition);
                                 switch (_dragMode) {
                                   case _DragMode.drawing:
                                     _updateDrawing(local);
@@ -942,8 +904,11 @@ class _RectCropSheetContentState extends State<_RectCropSheetContent> {
               // Hint and apply
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text('Drag to draw. Drag inside selection to move. Drag corners to resize.',
-                    style: TextStyle(color: colors.onSurface.withValues(alpha: 0.6), fontSize: 12)),
+                child: Text(
+                    'Drag to draw. Drag inside selection to move. Drag corners to resize.',
+                    style: TextStyle(
+                        color: colors.onSurface.withValues(alpha: 0.6),
+                        fontSize: 12)),
               ),
               Padding(
                 padding: const EdgeInsets.all(12),
@@ -953,7 +918,8 @@ class _RectCropSheetContentState extends State<_RectCropSheetContent> {
                     onPressed: _finish,
                     icon: const Icon(Icons.check),
                     label: const Text('Apply Crop'),
-                    style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+                    style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 14)),
                   ),
                 ),
               ),
@@ -968,7 +934,8 @@ class _RectCropSheetContentState extends State<_RectCropSheetContent> {
 class _RectOutsideDimPainter extends CustomPainter {
   final Rect rect;
   final Color color;
-  _RectOutsideDimPainter({required this.rect, this.color = const Color(0x80000000)});
+  _RectOutsideDimPainter(
+      {required this.rect, this.color = const Color(0x80000000)});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -983,7 +950,8 @@ class _RectOutsideDimPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _RectOutsideDimPainter oldDelegate) => oldDelegate.rect != rect || oldDelegate.color != color;
+  bool shouldRepaint(covariant _RectOutsideDimPainter oldDelegate) =>
+      oldDelegate.rect != rect || oldDelegate.color != color;
 }
 
 class _RectOutlinePainter extends CustomPainter {
@@ -1008,12 +976,15 @@ class _RectOutlinePainter extends CustomPainter {
       Offset(rect.left, rect.bottom),
     ];
     for (final h in handles) {
-      canvas.drawRect(Rect.fromCenter(center: h, width: handleSize, height: handleSize), fill);
+      canvas.drawRect(
+          Rect.fromCenter(center: h, width: handleSize, height: handleSize),
+          fill);
     }
   }
 
   @override
-  bool shouldRepaint(covariant _RectOutlinePainter oldDelegate) => oldDelegate.rect != rect || oldDelegate.strokeWidth != strokeWidth;
+  bool shouldRepaint(covariant _RectOutlinePainter oldDelegate) =>
+      oldDelegate.rect != rect || oldDelegate.strokeWidth != strokeWidth;
 }
 
 /// Gallery-like cropper: fixed crop frame, pan/zoom image underneath.
@@ -1022,7 +993,11 @@ Future<String?> showImageCropSheet({
   required String backgroundImagePath,
   String? underlayImagePath,
   double topImageOpacity = 0.92,
-  required void Function(List<Offset>? normalizedPoints, Color borderColor, double borderWidth) onDone,
+  double? targetAspectRatio,
+  Size? targetCanvasSize,
+  required void Function(
+          List<Offset>? normalizedPoints, Color borderColor, double borderWidth)
+      onDone,
   double initialBorderWidth = 3.0,
 }) async {
   return await showModalBottomSheet<String?>(
@@ -1034,6 +1009,8 @@ Future<String?> showImageCropSheet({
         backgroundImagePath: backgroundImagePath,
         underlayImagePath: underlayImagePath,
         topImageOpacity: topImageOpacity,
+        targetAspectRatio: targetAspectRatio,
+        targetCanvasSize: targetCanvasSize,
         onDone: onDone,
         initialBorderWidth: initialBorderWidth,
       );
@@ -1045,13 +1022,19 @@ class _ImageCropSheetContent extends StatefulWidget {
   final String backgroundImagePath;
   final String? underlayImagePath;
   final double topImageOpacity;
-  final void Function(List<Offset>? normalizedPoints, Color borderColor, double borderWidth) onDone;
+  final double? targetAspectRatio;
+  final Size? targetCanvasSize;
+  final void Function(
+          List<Offset>? normalizedPoints, Color borderColor, double borderWidth)
+      onDone;
   final double initialBorderWidth;
 
   const _ImageCropSheetContent({
     required this.backgroundImagePath,
     this.underlayImagePath,
     this.topImageOpacity = 0.92,
+    this.targetAspectRatio,
+    this.targetCanvasSize,
     required this.onDone,
     required this.initialBorderWidth,
   });
@@ -1061,7 +1044,8 @@ class _ImageCropSheetContent extends StatefulWidget {
 }
 
 class _ImageCropSheetContentState extends State<_ImageCropSheetContent> {
-  final TransformationController _transformController = TransformationController();
+  final TransformationController _transformController =
+      TransformationController();
   double _borderWidth = 3.0;
   Size? _canvasSize;
   // Aspect ratio: null == free (use large centered square by default), or width/height
@@ -1079,18 +1063,31 @@ class _ImageCropSheetContentState extends State<_ImageCropSheetContent> {
   void initState() {
     super.initState();
     _borderWidth = widget.initialBorderWidth;
-    _aspectRatio = null; // free by default
+    // If caller provided a target aspect ratio (e.g. main canvas), use it;
+    // otherwise allow the sheet to infer aspect from the image.
+    _aspectRatio = widget.targetAspectRatio;
     _backgroundPath = widget.backgroundImagePath;
     // Try to read the background image dimensions for cropped assets so the crop sheet
     // opens with the correct aspect ratio selected.
-    _maybeSetAspectFromImage();
+    if (widget.targetAspectRatio == null && widget.targetCanvasSize == null) {
+      _maybeSetAspectFromImage();
+    } else {
+      // ensure rect is recomputed on first build to match provided aspect/size
+      _rect = null;
+      if (widget.targetCanvasSize != null) {
+        // Use the provided canvas size as the working canvas for drawing.
+        _canvasSize = widget.targetCanvasSize;
+      }
+    }
   }
 
   Future<void> _maybeSetAspectFromImage() async {
     try {
       final path = _backgroundPath;
       if (path.startsWith('/') || path.startsWith('file://')) {
-        final filePath = path.startsWith('file://') ? path.replaceFirst('file://', '') : path;
+        final filePath = path.startsWith('file://')
+            ? path.replaceFirst('file://', '')
+            : path;
         final file = File(filePath);
         if (await file.exists()) {
           final bytes = await file.readAsBytes();
@@ -1179,7 +1176,8 @@ class _ImageCropSheetContentState extends State<_ImageCropSheetContent> {
     // Capture the rendered viewport and crop the selected rectangle so the resulting file
     // matches exactly what the user saw under the crop frame.
     try {
-      final boundary = _previewKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+      final boundary = _previewKey.currentContext?.findRenderObject()
+          as RenderRepaintBoundary?;
       if (boundary == null) {
         widget.onDone(null, Colors.transparent, _borderWidth);
         Navigator.pop(context);
@@ -1191,12 +1189,18 @@ class _ImageCropSheetContentState extends State<_ImageCropSheetContent> {
       final recorder = ui.PictureRecorder();
       final c = Canvas(recorder);
       // Source rect on the captured image must be scaled by pixelRatio.
-      final src = Rect.fromLTWH(cropRect.left * pixelRatio, cropRect.top * pixelRatio, cropRect.width * pixelRatio, cropRect.height * pixelRatio);
+      final src = Rect.fromLTWH(
+          cropRect.left * pixelRatio,
+          cropRect.top * pixelRatio,
+          cropRect.width * pixelRatio,
+          cropRect.height * pixelRatio);
       final dst = Rect.fromLTWH(0, 0, cropRect.width, cropRect.height);
       c.drawImageRect(fullImage, src, dst, Paint());
       final picture = recorder.endRecording();
-      final croppedUiImage = await picture.toImage(cropRect.width.round(), cropRect.height.round());
-      final byteData = await croppedUiImage.toByteData(format: ui.ImageByteFormat.png);
+      final croppedUiImage = await picture.toImage(
+          cropRect.width.round(), cropRect.height.round());
+      final byteData =
+          await croppedUiImage.toByteData(format: ui.ImageByteFormat.png);
       final bytes = byteData?.buffer.asUint8List();
       if (bytes == null) {
         widget.onDone(null, Colors.transparent, _borderWidth);
@@ -1204,7 +1208,8 @@ class _ImageCropSheetContentState extends State<_ImageCropSheetContent> {
         return;
       }
       final tmp = Directory.systemTemp;
-      final outFile = File('${tmp.path}/crop_${DateTime.now().millisecondsSinceEpoch}.png');
+      final outFile =
+          File('${tmp.path}/crop_${DateTime.now().millisecondsSinceEpoch}.png');
       await outFile.writeAsBytes(bytes);
       // Return the file path as the modal result so callers can replace the layer asset.
       Navigator.pop(context, outFile.path);
@@ -1234,7 +1239,8 @@ class _ImageCropSheetContentState extends State<_ImageCropSheetContent> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Crop', style: Theme.of(context).textTheme.titleMedium),
+                    Text('Crop',
+                        style: Theme.of(context).textTheme.titleMedium),
                     Row(
                       children: [
                         // Revert / Clear button: restore original image for re-cropping
@@ -1242,10 +1248,15 @@ class _ImageCropSheetContentState extends State<_ImageCropSheetContent> {
                           icon: const Icon(Icons.replay),
                           tooltip: 'Revert to original',
                           onPressed: () {
-                            final canvas = Provider.of<CanvasController>(context, listen: false);
+                            final canvas = Provider.of<CanvasController>(
+                                context,
+                                listen: false);
                             final active = canvas.activeLayer;
                             if (active == null) {
-                              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No active layer to revert')));
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                      content:
+                                          Text('No active layer to revert')));
                               return;
                             }
 
@@ -1254,13 +1265,17 @@ class _ImageCropSheetContentState extends State<_ImageCropSheetContent> {
                               // Restore the layer on the canvas and update the preview so user can re-crop.
                               canvas.clearActiveLayerCrop();
                               setState(() {
-                                _backgroundPath = canvas.activeLayer?.assetPath ?? original;
+                                _backgroundPath =
+                                    canvas.activeLayer?.assetPath ?? original;
                                 _rect = null;
                                 _aspectRatio = null;
                                 _transformController.value = Matrix4.identity();
                                 _maybeSetAspectFromImage();
                               });
-                              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Reverted to original image')));
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                      content:
+                                          Text('Reverted to original image')));
                               return;
                             }
 
@@ -1269,11 +1284,15 @@ class _ImageCropSheetContentState extends State<_ImageCropSheetContent> {
                               setState(() {
                                 _rect = null;
                               });
-                              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Cleared crop mask')));
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                      content: Text('Cleared crop mask')));
                               return;
                             }
 
-                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Nothing to revert')));
+                            ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                    content: Text('Nothing to revert')));
                           },
                         ),
                         const SizedBox(width: 6),
@@ -1321,7 +1340,36 @@ class _ImageCropSheetContentState extends State<_ImageCropSheetContent> {
               const SizedBox(height: 8),
               Expanded(
                 child: LayoutBuilder(builder: (ctx, constraints) {
-                  _canvasSize = Size(constraints.maxWidth, constraints.maxHeight);
+                  // Use targetCanvasSize if provided (actual canvas size), otherwise calculate from aspect ratio
+                  Size logicalCanvasSize;
+                  if (widget.targetCanvasSize != null) {
+                    logicalCanvasSize = widget.targetCanvasSize!;
+                  } else if (_aspectRatio != null) {
+                    // Calculate a standard logical size based on aspect ratio (1000px for longer dimension)
+                    const double baseSize = 1000.0;
+                    if (_aspectRatio! >= 1.0) {
+                      logicalCanvasSize = Size(baseSize, baseSize / _aspectRatio!);
+                    } else {
+                      logicalCanvasSize = Size(baseSize * _aspectRatio!, baseSize);
+                    }
+                  } else {
+                    // Fallback: use available space
+                    logicalCanvasSize = Size(constraints.maxWidth, constraints.maxHeight);
+                  }
+                  
+                  // Scale the logical canvas size to fit available space while maintaining aspect ratio
+                  final availableW = constraints.maxWidth;
+                  final availableH = constraints.maxHeight;
+                  final scale = math.min(
+                    availableW / logicalCanvasSize.width,
+                    availableH / logicalCanvasSize.height,
+                  ).clamp(0.0, 1.0);
+                  
+                  _canvasSize = Size(
+                    logicalCanvasSize.width * scale,
+                    logicalCanvasSize.height * scale,
+                  );
+                  
                   final canvasW = _canvasSize!.width;
                   final canvasH = _canvasSize!.height;
                   // Compute crop overlay rect for display
@@ -1341,39 +1389,47 @@ class _ImageCropSheetContentState extends State<_ImageCropSheetContent> {
                   final defaultRect = Rect.fromLTWH(left, top, cropW, cropH);
                   final cropRect = _rect ?? defaultRect;
 
-                  return ClipRect(
-                    child: RepaintBoundary(
-                      key: _previewKey,
-                      child: Stack(
-                        children: [
-                          InteractiveViewer(
-                            transformationController: _transformController,
-                            panEnabled: true,
-                            scaleEnabled: true,
-                            minScale: 1.0,
-                            maxScale: 8.0,
-                            child: SizedBox(
-                              width: canvasW,
-                              height: canvasH,
-                              child: widget.underlayImagePath != null
-                                  ? Stack(
-                                      fit: StackFit.expand,
-                                      children: [
-                                        ImageWidgetForPath(widget.underlayImagePath!),
-                                        Opacity(
-                                          opacity: widget.topImageOpacity,
-                                          child: ImageWidgetForPath(_backgroundPath),
-                                        ),
-                                      ],
-                                    )
-                                  : ImageWidgetForPath(_backgroundPath),
-                            ),
-                          ),
+                  return Center(
+                    child: ClipRect(
+                      child: RepaintBoundary(
+                        key: _previewKey,
+                        child: SizedBox(
+                          width: canvasW,
+                          height: canvasH,
+                          child: Stack(
+                            children: [
+                              InteractiveViewer(
+                                transformationController: _transformController,
+                                panEnabled: true,
+                                scaleEnabled: true,
+                                minScale: 1.0,
+                                maxScale: 8.0,
+                                child: SizedBox(
+                                  width: canvasW,
+                                  height: canvasH,
+                                  child: widget.underlayImagePath != null
+                                      ? Stack(
+                                          fit: StackFit.expand,
+                                          children: [
+                                            ImageWidgetForPath(
+                                                widget.underlayImagePath!),
+                                            Opacity(
+                                              opacity: widget.topImageOpacity,
+                                              child: ImageWidgetForPath(
+                                                  _backgroundPath),
+                                            ),
+                                          ],
+                                        )
+                                      : ImageWidgetForPath(_backgroundPath),
+                                ),
+                              ),
                           // dim outside cropRect
                           Positioned.fill(
                             child: IgnorePointer(
                               child: CustomPaint(
-                                painter: _RectOutsideDimPainter(rect: cropRect, color: Colors.black.withOpacity(0.45)),
+                                painter: _RectOutsideDimPainter(
+                                    rect: cropRect,
+                                    color: Colors.black.withOpacity(0.45)),
                               ),
                             ),
                           ),
@@ -1381,7 +1437,8 @@ class _ImageCropSheetContentState extends State<_ImageCropSheetContent> {
                           Positioned.fill(
                             child: IgnorePointer(
                               child: CustomPaint(
-                                painter: _RectOutlinePainter(rect: cropRect, strokeWidth: _borderWidth),
+                                painter: _RectOutlinePainter(
+                                    rect: cropRect, strokeWidth: _borderWidth),
                               ),
                             ),
                           ),
@@ -1390,7 +1447,8 @@ class _ImageCropSheetContentState extends State<_ImageCropSheetContent> {
                             child: GestureDetector(
                               behavior: HitTestBehavior.opaque,
                               onPanStart: (e) {
-                                final local = _transformController.toScene(e.localPosition);
+                                final local = _transformController
+                                    .toScene(e.localPosition);
                                 if (_rect == null) {
                                   // start drawing selection
                                   setState(() {
@@ -1403,14 +1461,24 @@ class _ImageCropSheetContentState extends State<_ImageCropSheetContent> {
                                 // inline handle hit test and start interactions
                                 final handleSize = 20.0;
                                 final topLeft = Offset(_rect!.left, _rect!.top);
-                                final topRight = Offset(_rect!.right, _rect!.top);
-                                final bottomRight = Offset(_rect!.right, _rect!.bottom);
-                                final bottomLeft = Offset(_rect!.left, _rect!.bottom);
+                                final topRight =
+                                    Offset(_rect!.right, _rect!.top);
+                                final bottomRight =
+                                    Offset(_rect!.right, _rect!.bottom);
+                                final bottomLeft =
+                                    Offset(_rect!.left, _rect!.bottom);
                                 _HandlePosition handle = _HandlePosition.none;
-                                if ((local - topLeft).distance <= handleSize) handle = _HandlePosition.topLeft;
-                                else if ((local - topRight).distance <= handleSize) handle = _HandlePosition.topRight;
-                                else if ((local - bottomRight).distance <= handleSize) handle = _HandlePosition.bottomRight;
-                                else if ((local - bottomLeft).distance <= handleSize) handle = _HandlePosition.bottomLeft;
+                                if ((local - topLeft).distance <= handleSize)
+                                  handle = _HandlePosition.topLeft;
+                                else if ((local - topRight).distance <=
+                                    handleSize)
+                                  handle = _HandlePosition.topRight;
+                                else if ((local - bottomRight).distance <=
+                                    handleSize)
+                                  handle = _HandlePosition.bottomRight;
+                                else if ((local - bottomLeft).distance <=
+                                    handleSize)
+                                  handle = _HandlePosition.bottomLeft;
 
                                 if (handle != _HandlePosition.none) {
                                   setState(() {
@@ -1437,17 +1505,21 @@ class _ImageCropSheetContentState extends State<_ImageCropSheetContent> {
                                 });
                               },
                               onPanUpdate: (e) {
-                                final local = _transformController.toScene(e.localPosition);
+                                final local = _transformController
+                                    .toScene(e.localPosition);
                                 switch (_dragMode) {
                                   case _DragMode.drawing:
                                     setState(() {
-                                      _rect = Rect.fromPoints(_startLocal!, local);
+                                      _rect =
+                                          Rect.fromPoints(_startLocal!, local);
                                     });
                                     break;
                                   case _DragMode.moving:
                                     if (_rect == null) break;
-                                    final dx = local.dx - (_lastLocal?.dx ?? local.dx);
-                                    final dy = local.dy - (_lastLocal?.dy ?? local.dy);
+                                    final dx =
+                                        local.dx - (_lastLocal?.dx ?? local.dx);
+                                    final dy =
+                                        local.dy - (_lastLocal?.dy ?? local.dy);
                                     setState(() {
                                       _rect = _rect!.translate(dx, dy);
                                       final w = _canvasSize?.width ?? 0;
@@ -1455,8 +1527,10 @@ class _ImageCropSheetContentState extends State<_ImageCropSheetContent> {
                                       final left = _rect!.left.clamp(0.0, w);
                                       final top = _rect!.top.clamp(0.0, h);
                                       final right = _rect!.right.clamp(0.0, w);
-                                      final bottom = _rect!.bottom.clamp(0.0, h);
-                                      _rect = Rect.fromLTRB(left, top, right, bottom);
+                                      final bottom =
+                                          _rect!.bottom.clamp(0.0, h);
+                                      _rect = Rect.fromLTRB(
+                                          left, top, right, bottom);
                                       _lastLocal = local;
                                     });
                                     break;
@@ -1465,32 +1539,52 @@ class _ImageCropSheetContentState extends State<_ImageCropSheetContent> {
                                     Rect r = _rect!;
                                     switch (_activeHandle) {
                                       case _HandlePosition.topLeft:
-                                        r = Rect.fromLTRB(local.dx, local.dy, r.right, r.bottom);
+                                        r = Rect.fromLTRB(local.dx, local.dy,
+                                            r.right, r.bottom);
                                         break;
                                       case _HandlePosition.topRight:
-                                        r = Rect.fromLTRB(r.left, local.dy, local.dx, r.bottom);
+                                        r = Rect.fromLTRB(r.left, local.dy,
+                                            local.dx, r.bottom);
                                         break;
                                       case _HandlePosition.bottomRight:
-                                        r = Rect.fromLTRB(r.left, r.top, local.dx, local.dy);
+                                        r = Rect.fromLTRB(
+                                            r.left, r.top, local.dx, local.dy);
                                         break;
                                       case _HandlePosition.bottomLeft:
-                                        r = Rect.fromLTRB(local.dx, r.top, r.right, local.dy);
+                                        r = Rect.fromLTRB(
+                                            local.dx, r.top, r.right, local.dy);
                                         break;
                                       default:
                                         break;
                                     }
                                     setState(() {
                                       final normalized = Rect.fromLTRB(
-                                        r.left.clamp(0.0, _canvasSize?.width ?? double.infinity),
-                                        r.top.clamp(0.0, _canvasSize?.height ?? double.infinity),
-                                        r.right.clamp(0.0, _canvasSize?.width ?? double.infinity),
-                                        r.bottom.clamp(0.0, _canvasSize?.height ?? double.infinity),
+                                        r.left.clamp(
+                                            0.0,
+                                            _canvasSize?.width ??
+                                                double.infinity),
+                                        r.top.clamp(
+                                            0.0,
+                                            _canvasSize?.height ??
+                                                double.infinity),
+                                        r.right.clamp(
+                                            0.0,
+                                            _canvasSize?.width ??
+                                                double.infinity),
+                                        r.bottom.clamp(
+                                            0.0,
+                                            _canvasSize?.height ??
+                                                double.infinity),
                                       );
                                       _rect = Rect.fromLTRB(
-                                        math.min(normalized.left, normalized.right),
-                                        math.min(normalized.top, normalized.bottom),
-                                        math.max(normalized.left, normalized.right),
-                                        math.max(normalized.top, normalized.bottom),
+                                        math.min(
+                                            normalized.left, normalized.right),
+                                        math.min(
+                                            normalized.top, normalized.bottom),
+                                        math.max(
+                                            normalized.left, normalized.right),
+                                        math.max(
+                                            normalized.top, normalized.bottom),
                                       );
                                       _lastLocal = local;
                                     });
@@ -1510,13 +1604,18 @@ class _ImageCropSheetContentState extends State<_ImageCropSheetContent> {
                         ],
                       ),
                     ),
+                      ),
+                    ),
                   );
                 }),
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text('Pinch to zoom, drag to move the image under the frame.',
-                    style: TextStyle(color: colors.onSurface.withValues(alpha: 0.6), fontSize: 12)),
+                child: Text(
+                    'Pinch to zoom, drag to move the image under the frame.',
+                    style: TextStyle(
+                        color: colors.onSurface.withValues(alpha: 0.6),
+                        fontSize: 12)),
               ),
               Padding(
                 padding: const EdgeInsets.all(12),
@@ -1526,7 +1625,8 @@ class _ImageCropSheetContentState extends State<_ImageCropSheetContent> {
                     onPressed: _applyCrop,
                     icon: const Icon(Icons.check),
                     label: const Text('Apply Crop'),
-                    style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+                    style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 14)),
                   ),
                 ),
               ),
@@ -1542,7 +1642,7 @@ class _DrawPainter extends CustomPainter {
   final List<Offset> points;
   final double strokeWidth;
   final Color color;
-  
+
   _DrawPainter({
     required this.points,
     this.color = Colors.white,
@@ -1552,7 +1652,7 @@ class _DrawPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (points.isEmpty) return;
-    
+
     // Draw the stroke
     final strokePaint = Paint()
       ..color = color
@@ -1570,19 +1670,19 @@ class _DrawPainter extends CustomPainter {
     for (var i = 1; i < points.length; i++) {
       path.lineTo(points[i].dx, points[i].dy);
     }
-    
+
     // Draw fill first, then stroke on top
     if (points.length > 2) {
       final closedPath = Path.from(path)..close();
       canvas.drawPath(closedPath, fillPaint);
     }
     canvas.drawPath(path, strokePaint);
-    
+
     // Draw points at start and current position
     final pointPaint = Paint()
       ..color = Colors.white
       ..style = PaintingStyle.fill;
-    
+
     canvas.drawCircle(points.first, strokeWidth / 2 + 2, pointPaint);
     if (points.length > 1) {
       canvas.drawCircle(points.last, strokeWidth / 2 + 2, pointPaint);
@@ -1590,8 +1690,8 @@ class _DrawPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _DrawPainter old) => 
-    old.points != points || old.strokeWidth != strokeWidth;
+  bool shouldRepaint(covariant _DrawPainter old) =>
+      old.points != points || old.strokeWidth != strokeWidth;
 }
 
 /// Painter used for the small mirrored preview: scales original canvas points into preview size.
@@ -1619,7 +1719,8 @@ class _NormalizedPreviewPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (points.isEmpty) return;
 
-    final path = Path()..moveTo(_map(points.first, size).dx, _map(points.first, size).dy);
+    final path = Path()
+      ..moveTo(_map(points.first, size).dx, _map(points.first, size).dy);
     for (var i = 1; i < points.length; i++) {
       final mp = _map(points[i], size);
       path.lineTo(mp.dx, mp.dy);
@@ -1643,7 +1744,9 @@ class _NormalizedPreviewPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _NormalizedPreviewPainter old) =>
-      old.points != points || old.canvasSize != canvasSize || old.strokeWidth != strokeWidth;
+      old.points != points ||
+      old.canvasSize != canvasSize ||
+      old.strokeWidth != strokeWidth;
 }
 
 /// Paints a dim overlay covering the whole canvas except the polygon defined by [points].
@@ -1651,7 +1754,8 @@ class _OutsideDimPainter extends CustomPainter {
   final List<Offset> points;
   final Color color;
 
-  _OutsideDimPainter({required this.points, this.color = const Color(0x80000000)});
+  _OutsideDimPainter(
+      {required this.points, this.color = const Color(0x80000000)});
 
   @override
   void paint(Canvas canvas, Size size) {

@@ -43,7 +43,8 @@ class _CanvasScreenState extends State<CanvasScreen> {
             children: [
               UpperCanvas(canvasCode: widget.canvasSize),
               // Hide toolbar when in preview mode
-              if (!providerContext.watch<CanvasController>().previewMode) const CanvasToolsBar(),
+              if (!providerContext.watch<CanvasController>().previewMode)
+                CanvasToolsBar(canvasCode: widget.canvasSize),
             ],
           ),
         );

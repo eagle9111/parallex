@@ -31,15 +31,16 @@ class UpperCanvas extends StatelessWidget {
                 aspectRatio: aspectRatio,
                 child: Container(
                   decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                    color:
+                        Theme.of(context).colorScheme.surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(16),
                   ),
                   clipBehavior: Clip.antiAlias,
-                  child: canvas.hasLayers 
-                    ? (canvas.previewMode 
-                        ? _PreviewDeepZoomAll(canvas: canvas) 
-                        : _CanvasTwoLayers(canvas: canvas))
-                    : const _CanvasPlaceholder(),
+                  child: canvas.hasLayers
+                      ? (canvas.previewMode
+                          ? _PreviewDeepZoomAll(canvas: canvas)
+                          : _CanvasTwoLayers(canvas: canvas))
+                      : const _CanvasPlaceholder(),
                 ),
               ),
             ),
@@ -56,14 +57,19 @@ class UpperCanvas extends StatelessWidget {
                     itemCount: canvas.layers.length,
                     separatorBuilder: (_, __) => const SizedBox(width: 8),
                     itemBuilder: (context, index) {
-                        final layer = canvas.layers[index];
+                      final layer = canvas.layers[index];
                       return GestureDetector(
-                        onTap: () => context.read<CanvasController>().focusLayer(index),
+                        onTap: () =>
+                            context.read<CanvasController>().focusLayer(index),
                         child: Container(
                           decoration: BoxDecoration(
                             border: Border.all(
-                              color: layer.borderShape != BorderShape.none ? layer.borderColor : Colors.transparent,
-                              width: layer.borderShape != BorderShape.none ? layer.borderWidth.clamp(1.0, 4.0) : 0,
+                              color: layer.borderShape != BorderShape.none
+                                  ? layer.borderColor
+                                  : Colors.transparent,
+                              width: layer.borderShape != BorderShape.none
+                                  ? layer.borderWidth.clamp(1.0, 4.0)
+                                  : 0,
                             ),
                             borderRadius: BorderRadius.circular(10),
                           ),
@@ -104,24 +110,34 @@ class _CanvasTwoLayersState extends State<_CanvasTwoLayers> {
   @override
   Widget build(BuildContext context) {
     final canvas = widget.canvas;
-    final activeIndex = canvas.layers.indexOf(canvas.activeLayer ?? canvas.layers.first);
-    if (activeIndex < 0 || activeIndex >= canvas.layers.length) return const SizedBox.shrink();
+    final activeIndex =
+        canvas.layers.indexOf(canvas.activeLayer ?? canvas.layers.first);
+    if (activeIndex < 0 || activeIndex >= canvas.layers.length)
+      return const SizedBox.shrink();
 
     final activeLayer = canvas.layers[activeIndex];
     final hasNext = activeIndex + 1 < canvas.layers.length;
     final nextLayerIndex = hasNext ? activeIndex + 1 : null;
-    final nextLayer = nextLayerIndex != null ? canvas.layers[nextLayerIndex] : null;
+    final nextLayer =
+        nextLayerIndex != null ? canvas.layers[nextLayerIndex] : null;
 
     return LayoutBuilder(builder: (context, constraints) {
       final width = constraints.maxWidth;
       final height = constraints.maxHeight;
+      // Report the current rendered canvas size to the controller so other UI
+      // (crop/mask sheets) can open with the same logical canvas dimensions.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        widget.canvas.updateRenderedCanvasSize(Size(width, height));
+      });
       final colors = Theme.of(context).colorScheme;
 
-    final nestedScale = canvas.nestedScaleForIndex(activeIndex);
+      final nestedScale = canvas.nestedScaleForIndex(activeIndex);
       final childW = width * nestedScale;
       final childH = height * nestedScale;
-    final childL = (width - childW) * canvas.nestedOffsetXForIndex(activeIndex);
-    final childT = (height - childH) * canvas.nestedOffsetYForIndex(activeIndex);
+      final childL =
+          (width - childW) * canvas.nestedOffsetXForIndex(activeIndex);
+      final childT =
+          (height - childH) * canvas.nestedOffsetYForIndex(activeIndex);
 
       return InteractiveViewer(
         minScale: 0.1,
@@ -151,10 +167,13 @@ class _CanvasTwoLayersState extends State<_CanvasTwoLayers> {
                     canvas.saveState();
                   },
                   onScaleUpdate: (details) {
-                    if (_startNestedScale == null || _startNestedOffset == null || _startRotation == null) return;
+                    if (_startNestedScale == null ||
+                        _startNestedOffset == null ||
+                        _startRotation == null) return;
                     // scale
                     final idx = activeIndex;
-                    final newScale = (_startNestedScale! * details.scale).clamp(0.05, 1.5);
+                    final newScale =
+                        (_startNestedScale! * details.scale).clamp(0.05, 1.5);
                     canvas.setNestedScaleForLayer(idx, newScale);
                     // position
                     if (details.pointerCount == 1) {
@@ -162,13 +181,16 @@ class _CanvasTwoLayersState extends State<_CanvasTwoLayers> {
                       final dy = details.focalPointDelta.dy / height;
                       canvas.setNestedOffsetForLayer(
                         idx,
-                        (canvas.nestedOffsetXForIndex(idx) + dx).clamp(0.0, 1.0),
-                        (canvas.nestedOffsetYForIndex(idx) + dy).clamp(0.0, 1.0),
+                        (canvas.nestedOffsetXForIndex(idx) + dx)
+                            .clamp(0.0, 1.0),
+                        (canvas.nestedOffsetYForIndex(idx) + dy)
+                            .clamp(0.0, 1.0),
                       );
                     }
                     // rotation of next layer
                     final newRot = _startRotation! + details.rotation;
-                    canvas.updateLayerTransform(nextLayerIndex!, rotation: newRot);
+                    canvas.updateLayerTransform(nextLayerIndex!,
+                        rotation: newRot);
                   },
                   onScaleEnd: (_) {
                     _startNestedScale = null;
@@ -176,7 +198,7 @@ class _CanvasTwoLayersState extends State<_CanvasTwoLayers> {
                     _startRotation = null;
                   },
                   child: Container(
-                  decoration: BoxDecoration(
+                    decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(8),
                       // Removed decorative shadow to avoid ghosting after crop.
                     ),
@@ -193,14 +215,17 @@ class _CanvasTwoLayersState extends State<_CanvasTwoLayers> {
                 left: childL + childW / 2 - 70,
                 top: childT + childH + 6,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
                     color: colors.surfaceContainerHigh,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
                     'Drag to move • Pinch/rotate to resize & rotate',
-                    style: TextStyle(color: colors.onSurface.withValues(alpha: 0.7), fontSize: 10),
+                    style: TextStyle(
+                        color: colors.onSurface.withValues(alpha: 0.7),
+                        fontSize: 10),
                   ),
                 ),
               ),
@@ -239,7 +264,8 @@ class _PreviewDeepZoomAll extends StatelessWidget {
 
       return InteractiveViewer(
         minScale: 0.5,
-        maxScale: maxZoomNeeded.clamp(10.0, double.infinity), // Unlimited zoom for deep zoom
+        maxScale: maxZoomNeeded.clamp(
+            10.0, double.infinity), // Unlimited zoom for deep zoom
         child: SizedBox(
           width: w,
           height: h,
@@ -295,7 +321,7 @@ class _PreviewDeepZoomAll extends StatelessWidget {
               top: childT,
               width: childW,
               height: childH,
-                child: Container(
+              child: Container(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(6),
                 ),
@@ -324,9 +350,9 @@ class _PreviewDeepZoomAll extends StatelessWidget {
   }
 }
 
-
 /// Image rendering with border shapes and optional mask
-Widget _renderLayer(CanvasImage layer, double width, double height, ColorScheme colors) {
+Widget _renderLayer(
+    CanvasImage layer, double width, double height, ColorScheme colors) {
   Widget baseImage;
   // If this layer requests preserving aspect (e.g. cropped asset), render the image
   // centered while preserving its intrinsic aspect ratio (BoxFit.contain) so the
@@ -336,28 +362,36 @@ Widget _renderLayer(CanvasImage layer, double width, double height, ColorScheme 
       baseImage = SizedBox(
         width: width,
         height: height,
-        child: FittedBox(fit: BoxFit.contain, child: Image.network(layer.assetPath)),
+        child: FittedBox(
+            fit: BoxFit.contain, child: Image.network(layer.assetPath)),
       );
-    } else if (layer.assetPath.startsWith('/') || layer.assetPath.startsWith('file://')) {
+    } else if (layer.assetPath.startsWith('/') ||
+        layer.assetPath.startsWith('file://')) {
       baseImage = SizedBox(
         width: width,
         height: height,
-        child: FittedBox(fit: BoxFit.contain, child: Image.file(File(layer.assetPath))),
+        child: FittedBox(
+            fit: BoxFit.contain, child: Image.file(File(layer.assetPath))),
       );
     } else {
       baseImage = SizedBox(
         width: width,
         height: height,
-        child: FittedBox(fit: BoxFit.contain, child: Image.asset(layer.assetPath)),
+        child:
+            FittedBox(fit: BoxFit.contain, child: Image.asset(layer.assetPath)),
       );
     }
   } else {
     if (layer.assetPath.startsWith('http')) {
-      baseImage = Image.network(layer.assetPath, width: width, height: height, fit: BoxFit.cover);
-    } else if (layer.assetPath.startsWith('/') || layer.assetPath.startsWith('file://')) {
-      baseImage = Image.file(File(layer.assetPath), width: width, height: height, fit: BoxFit.cover);
+      baseImage = Image.network(layer.assetPath,
+          width: width, height: height, fit: BoxFit.cover);
+    } else if (layer.assetPath.startsWith('/') ||
+        layer.assetPath.startsWith('file://')) {
+      baseImage = Image.file(File(layer.assetPath),
+          width: width, height: height, fit: BoxFit.cover);
     } else {
-      baseImage = Image.asset(layer.assetPath, width: width, height: height, fit: BoxFit.cover);
+      baseImage = Image.asset(layer.assetPath,
+          width: width, height: height, fit: BoxFit.cover);
     }
   }
 
@@ -375,7 +409,8 @@ Widget _renderLayer(CanvasImage layer, double width, double height, ColorScheme 
       Widget intrinsicImage;
       if (layer.assetPath.startsWith('http')) {
         intrinsicImage = Image.network(layer.assetPath);
-      } else if (layer.assetPath.startsWith('/') || layer.assetPath.startsWith('file://')) {
+      } else if (layer.assetPath.startsWith('/') ||
+          layer.assetPath.startsWith('file://')) {
         intrinsicImage = Image.file(File(layer.assetPath));
       } else {
         intrinsicImage = Image.asset(layer.assetPath);
@@ -450,7 +485,8 @@ Widget _renderLayer(CanvasImage layer, double width, double height, ColorScheme 
         break;
       case BorderShape.ellipse:
         // Full-bounds oval (may be elongated)
-        clipped = ClipOval(child: SizedBox(width: width, height: height, child: baseImage));
+        clipped = ClipOval(
+            child: SizedBox(width: width, height: height, child: baseImage));
         break;
       case BorderShape.star:
         clipped = ClipPath(clipper: _StarClipper(), child: baseImage);
@@ -465,17 +501,21 @@ Widget _renderLayer(CanvasImage layer, double width, double height, ColorScheme 
         clipped = ClipPath(clipper: _HeartClipper(), child: baseImage);
         break;
       case BorderShape.roundedRectangle:
-        clipped = ClipRRect(borderRadius: BorderRadius.circular(18), child: baseImage);
+        clipped = ClipRRect(
+            borderRadius: BorderRadius.circular(18), child: baseImage);
         break;
       case BorderShape.triangle:
         clipped = ClipPath(clipper: _TriangleClipper(), child: baseImage);
         break;
       case BorderShape.square:
         final side = width < height ? width : height;
-        clipped = Center(child: SizedBox(width: side, height: side, child: ClipRect(child: baseImage)));
+        clipped = Center(
+            child: SizedBox(
+                width: side, height: side, child: ClipRect(child: baseImage)));
         break;
       case BorderShape.rectangle:
-        clipped = ClipRRect(borderRadius: BorderRadius.circular(10), child: baseImage);
+        clipped = ClipRRect(
+            borderRadius: BorderRadius.circular(10), child: baseImage);
         break;
       case BorderShape.none:
         clipped = baseImage;
@@ -485,7 +525,9 @@ Widget _renderLayer(CanvasImage layer, double width, double height, ColorScheme 
 
   // Border overlay if any.
   // Skip adding the overlay if a mask is present because masked areas already draw their own border.
-  if (layer.maskPoints == null && layer.borderShape != BorderShape.none && layer.borderWidth > 0) {
+  if (layer.maskPoints == null &&
+      layer.borderShape != BorderShape.none &&
+      layer.borderWidth > 0) {
     if (layer.borderShape == BorderShape.circle) {
       final side = math.min(width, height);
       return Center(
@@ -502,7 +544,8 @@ Widget _renderLayer(CanvasImage layer, double width, double height, ColorScheme 
                   child: Container(
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      border: Border.all(color: layer.borderColor, width: layer.borderWidth),
+                      border: Border.all(
+                          color: layer.borderColor, width: layer.borderWidth),
                     ),
                   ),
                 ),
@@ -525,7 +568,8 @@ Widget _renderLayer(CanvasImage layer, double width, double height, ColorScheme 
                 child: IgnorePointer(
                   child: Container(
                     decoration: BoxDecoration(
-                      border: Border.all(color: layer.borderColor, width: layer.borderWidth),
+                      border: Border.all(
+                          color: layer.borderColor, width: layer.borderWidth),
                     ),
                   ),
                 ),
@@ -536,7 +580,7 @@ Widget _renderLayer(CanvasImage layer, double width, double height, ColorScheme 
       );
     }
     // Ellipse border: draw full-bounds oval
-      if (layer.borderShape == BorderShape.ellipse) {
+    if (layer.borderShape == BorderShape.ellipse) {
       return Center(
         child: SizedBox(
           width: width,
@@ -547,7 +591,9 @@ Widget _renderLayer(CanvasImage layer, double width, double height, ColorScheme 
               Positioned.fill(
                 child: IgnorePointer(
                   child: CustomPaint(
-                    painter: _OvalBorderPainter(color: layer.borderColor, strokeWidth: layer.borderWidth),
+                    painter: _OvalBorderPainter(
+                        color: layer.borderColor,
+                        strokeWidth: layer.borderWidth),
                   ),
                 ),
               ),
@@ -564,7 +610,8 @@ Widget _renderLayer(CanvasImage layer, double width, double height, ColorScheme 
           Positioned.fill(
             child: IgnorePointer(
               child: CustomPaint(
-                painter: _StarBorderPainter(color: layer.borderColor, strokeWidth: layer.borderWidth),
+                painter: _StarBorderPainter(
+                    color: layer.borderColor, strokeWidth: layer.borderWidth),
               ),
             ),
           ),
@@ -579,7 +626,10 @@ Widget _renderLayer(CanvasImage layer, double width, double height, ColorScheme 
           Positioned.fill(
             child: IgnorePointer(
               child: CustomPaint(
-                painter: _PolygonBorderPainter(sides: 6, color: layer.borderColor, strokeWidth: layer.borderWidth),
+                painter: _PolygonBorderPainter(
+                    sides: 6,
+                    color: layer.borderColor,
+                    strokeWidth: layer.borderWidth),
               ),
             ),
           ),
@@ -594,7 +644,10 @@ Widget _renderLayer(CanvasImage layer, double width, double height, ColorScheme 
           Positioned.fill(
             child: IgnorePointer(
               child: CustomPaint(
-                painter: _PolygonBorderPainter(sides: 5, color: layer.borderColor, strokeWidth: layer.borderWidth),
+                painter: _PolygonBorderPainter(
+                    sides: 5,
+                    color: layer.borderColor,
+                    strokeWidth: layer.borderWidth),
               ),
             ),
           ),
@@ -609,7 +662,8 @@ Widget _renderLayer(CanvasImage layer, double width, double height, ColorScheme 
           Positioned.fill(
             child: IgnorePointer(
               child: CustomPaint(
-                painter: _HeartBorderPainter(color: layer.borderColor, strokeWidth: layer.borderWidth),
+                painter: _HeartBorderPainter(
+                    color: layer.borderColor, strokeWidth: layer.borderWidth),
               ),
             ),
           ),
@@ -626,7 +680,9 @@ Widget _renderLayer(CanvasImage layer, double width, double height, ColorScheme 
             child: IgnorePointer(
               child: CustomPaint(
                 painter: _RoundedRectBorderPainter(
-                    color: layer.borderColor, strokeWidth: layer.borderWidth, radius: 18),
+                    color: layer.borderColor,
+                    strokeWidth: layer.borderWidth,
+                    radius: 18),
               ),
             ),
           ),
@@ -642,7 +698,8 @@ Widget _renderLayer(CanvasImage layer, double width, double height, ColorScheme 
           Positioned.fill(
             child: IgnorePointer(
               child: CustomPaint(
-                painter: _TriangleBorderPainter(color: layer.borderColor, strokeWidth: layer.borderWidth),
+                painter: _TriangleBorderPainter(
+                    color: layer.borderColor, strokeWidth: layer.borderWidth),
               ),
             ),
           ),
@@ -658,8 +715,11 @@ Widget _renderLayer(CanvasImage layer, double width, double height, ColorScheme 
           child: IgnorePointer(
             child: Container(
               decoration: BoxDecoration(
-                border: Border.all(color: layer.borderColor, width: layer.borderWidth),
-                borderRadius: layer.borderShape == BorderShape.rectangle ? BorderRadius.circular(10) : null,
+                border: Border.all(
+                    color: layer.borderColor, width: layer.borderWidth),
+                borderRadius: layer.borderShape == BorderShape.rectangle
+                    ? BorderRadius.circular(10)
+                    : null,
               ),
             ),
           ),
@@ -675,7 +735,8 @@ Widget _buildImageWidget(String path, double width, double height) {
   if (path.startsWith('http')) {
     return Image.network(path, width: width, height: height, fit: BoxFit.cover);
   } else if (path.startsWith('/') || path.startsWith('file://')) {
-    return Image.file(File(path), width: width, height: height, fit: BoxFit.cover);
+    return Image.file(File(path),
+        width: width, height: height, fit: BoxFit.cover);
   } else {
     return Image.asset(path, width: width, height: height, fit: BoxFit.cover);
   }
@@ -693,10 +754,12 @@ class _SimpleNormalizedClipper extends CustomClipper<Path> {
     if (normalized.isEmpty) return path;
 
     // Map 0..1 directly to 0..width/height
-    path.moveTo(normalized.first.dx * size.width, normalized.first.dy * size.height);
-    
+    path.moveTo(
+        normalized.first.dx * size.width, normalized.first.dy * size.height);
+
     for (var i = 1; i < normalized.length; i++) {
-      path.lineTo(normalized[i].dx * size.width, normalized[i].dy * size.height);
+      path.lineTo(
+          normalized[i].dx * size.width, normalized[i].dy * size.height);
     }
     path.close();
     return path;
@@ -721,13 +784,16 @@ class _SimpleNormalizedBorderPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (normalized.isEmpty || strokeWidth <= 0 || color == Colors.transparent) return;
+    if (normalized.isEmpty || strokeWidth <= 0 || color == Colors.transparent)
+      return;
 
     final path = Path();
-    path.moveTo(normalized.first.dx * size.width, normalized.first.dy * size.height);
-    
+    path.moveTo(
+        normalized.first.dx * size.width, normalized.first.dy * size.height);
+
     for (var i = 1; i < normalized.length; i++) {
-      path.lineTo(normalized[i].dx * size.width, normalized[i].dy * size.height);
+      path.lineTo(
+          normalized[i].dx * size.width, normalized[i].dy * size.height);
     }
     path.close();
 
@@ -772,7 +838,8 @@ class _RoundedRectBorderPainter extends CustomPainter {
   final Color color;
   final double strokeWidth;
   final double radius;
-  _RoundedRectBorderPainter({required this.color, required this.strokeWidth, required this.radius});
+  _RoundedRectBorderPainter(
+      {required this.color, required this.strokeWidth, required this.radius});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -780,13 +847,16 @@ class _RoundedRectBorderPainter extends CustomPainter {
       ..color = color
       ..style = PaintingStyle.stroke
       ..strokeWidth = strokeWidth;
-    final rrect = RRect.fromRectAndRadius(Rect.fromLTWH(0, 0, size.width, size.height), Radius.circular(radius));
+    final rrect = RRect.fromRectAndRadius(
+        Rect.fromLTWH(0, 0, size.width, size.height), Radius.circular(radius));
     canvas.drawRRect(rrect, paint);
   }
 
   @override
   bool shouldRepaint(covariant _RoundedRectBorderPainter old) =>
-      old.color != color || old.strokeWidth != strokeWidth || old.radius != radius;
+      old.color != color ||
+      old.strokeWidth != strokeWidth ||
+      old.radius != radius;
 }
 
 class _TriangleBorderPainter extends CustomPainter {
@@ -926,7 +996,8 @@ class _PolygonBorderPainter extends CustomPainter {
   final int sides;
   final Color color;
   final double strokeWidth;
-  _PolygonBorderPainter({required this.sides, required this.color, required this.strokeWidth});
+  _PolygonBorderPainter(
+      {required this.sides, required this.color, required this.strokeWidth});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -940,7 +1011,9 @@ class _PolygonBorderPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _PolygonBorderPainter old) =>
-      old.color != color || old.strokeWidth != strokeWidth || old.sides != sides;
+      old.color != color ||
+      old.strokeWidth != strokeWidth ||
+      old.sides != sides;
 }
 
 class _HeartBorderPainter extends CustomPainter {
@@ -979,7 +1052,8 @@ class _CanvasPlaceholder extends StatelessWidget {
           Text(
             "Add images to create\na Deep Zoom effect",
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: color),
+            style: TextStyle(
+                fontSize: 16, fontWeight: FontWeight.w500, color: color),
           ),
         ],
       ),
@@ -990,11 +1064,15 @@ class _CanvasPlaceholder extends StatelessWidget {
 Widget _buildThumbnail(CanvasImage layer) {
   Widget child;
   if (layer.assetPath.startsWith('http')) {
-    child = Image.network(layer.assetPath, width: 80, height: 80, fit: BoxFit.cover);
-  } else if (layer.assetPath.startsWith('/') || layer.assetPath.startsWith('file://')) {
-    child = Image.file(File(layer.assetPath), width: 80, height: 80, fit: BoxFit.cover);
+    child = Image.network(layer.assetPath,
+        width: 80, height: 80, fit: BoxFit.cover);
+  } else if (layer.assetPath.startsWith('/') ||
+      layer.assetPath.startsWith('file://')) {
+    child = Image.file(File(layer.assetPath),
+        width: 80, height: 80, fit: BoxFit.cover);
   } else {
-    child = Image.asset(layer.assetPath, width: 80, height: 80, fit: BoxFit.cover);
+    child =
+        Image.asset(layer.assetPath, width: 80, height: 80, fit: BoxFit.cover);
   }
 
   return SizedBox(width: 80, height: 80, child: child);

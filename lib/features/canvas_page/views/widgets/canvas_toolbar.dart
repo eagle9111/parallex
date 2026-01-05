@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:parallex/features/canvas_page/viewmodels/canvas_viewmodel.dart';
 import 'package:parallex/features/canvas_page/models/canvas_image.dart';
@@ -6,10 +5,13 @@ import 'package:parallex/Theme/theme_extension.dart';
 import 'package:parallex/Theme/app_colors.dart';
 import 'package:parallex/features/canvas_page/views/widgets/mask_draw_sheet.dart';
 import 'package:parallex/features/canvas_page/views/widgets/image_source_sheet.dart';
+import 'package:parallex/features/canvas_page/services/canvas_ratio_mapper.dart';
 import 'package:provider/provider.dart';
 
 class CanvasToolsBar extends StatelessWidget {
-  const CanvasToolsBar({super.key});
+  final int canvasCode;
+
+  const CanvasToolsBar({super.key, required this.canvasCode});
 
   // _generateCircleMask removed — circle selection now uses `BorderShape.circle`
   // and the view enforces a square bounding box + ClipOval so circles stay perfect.
@@ -82,8 +84,10 @@ class CanvasToolsBar extends StatelessWidget {
                                 title: const Text('Rectangle'),
                                 onTap: () {
                                   canvas.setActiveLayerMask(null);
-                                  canvas.setActiveLayerBorder(BorderShape.rectangle,
-                                      color: appColors.buttonColor, width: localWidth);
+                                  canvas.setActiveLayerBorder(
+                                      BorderShape.rectangle,
+                                      color: appColors.buttonColor,
+                                      width: localWidth);
                                   Navigator.pop(context);
                                 },
                               ),
@@ -92,8 +96,10 @@ class CanvasToolsBar extends StatelessWidget {
                                 title: const Text('Rounded rect'),
                                 onTap: () {
                                   canvas.setActiveLayerMask(null);
-                                  canvas.setActiveLayerBorder(BorderShape.roundedRectangle,
-                                      color: appColors.buttonColor, width: localWidth);
+                                  canvas.setActiveLayerBorder(
+                                      BorderShape.roundedRectangle,
+                                      color: appColors.buttonColor,
+                                      width: localWidth);
                                   Navigator.pop(context);
                                 },
                               ),
@@ -102,8 +108,10 @@ class CanvasToolsBar extends StatelessWidget {
                                 title: const Text('Circle'),
                                 onTap: () {
                                   canvas.setActiveLayerMask(null);
-                                  canvas.setActiveLayerBorder(BorderShape.circle,
-                                      color: appColors.buttonColor, width: localWidth);
+                                  canvas.setActiveLayerBorder(
+                                      BorderShape.circle,
+                                      color: appColors.buttonColor,
+                                      width: localWidth);
                                   Navigator.pop(context);
                                 },
                               ),
@@ -112,8 +120,10 @@ class CanvasToolsBar extends StatelessWidget {
                                 title: const Text('Ellipse'),
                                 onTap: () {
                                   canvas.setActiveLayerMask(null);
-                                  canvas.setActiveLayerBorder(BorderShape.ellipse,
-                                      color: appColors.buttonColor, width: localWidth);
+                                  canvas.setActiveLayerBorder(
+                                      BorderShape.ellipse,
+                                      color: appColors.buttonColor,
+                                      width: localWidth);
                                   Navigator.pop(context);
                                 },
                               ),
@@ -122,8 +132,10 @@ class CanvasToolsBar extends StatelessWidget {
                                 title: const Text('Triangle'),
                                 onTap: () {
                                   canvas.setActiveLayerMask(null);
-                                  canvas.setActiveLayerBorder(BorderShape.triangle,
-                                      color: appColors.buttonColor, width: localWidth);
+                                  canvas.setActiveLayerBorder(
+                                      BorderShape.triangle,
+                                      color: appColors.buttonColor,
+                                      width: localWidth);
                                   Navigator.pop(context);
                                 },
                               ),
@@ -133,7 +145,8 @@ class CanvasToolsBar extends StatelessWidget {
                                 onTap: () {
                                   canvas.setActiveLayerMask(null);
                                   canvas.setActiveLayerBorder(BorderShape.star,
-                                      color: appColors.buttonColor, width: localWidth);
+                                      color: appColors.buttonColor,
+                                      width: localWidth);
                                   Navigator.pop(context);
                                 },
                               ),
@@ -142,8 +155,10 @@ class CanvasToolsBar extends StatelessWidget {
                                 title: const Text('Hexagon'),
                                 onTap: () {
                                   canvas.setActiveLayerMask(null);
-                                  canvas.setActiveLayerBorder(BorderShape.hexagon,
-                                      color: appColors.buttonColor, width: localWidth);
+                                  canvas.setActiveLayerBorder(
+                                      BorderShape.hexagon,
+                                      color: appColors.buttonColor,
+                                      width: localWidth);
                                   Navigator.pop(context);
                                 },
                               ),
@@ -152,8 +167,10 @@ class CanvasToolsBar extends StatelessWidget {
                                 title: const Text('Pentagon'),
                                 onTap: () {
                                   canvas.setActiveLayerMask(null);
-                                  canvas.setActiveLayerBorder(BorderShape.pentagon,
-                                      color: appColors.buttonColor, width: localWidth);
+                                  canvas.setActiveLayerBorder(
+                                      BorderShape.pentagon,
+                                      color: appColors.buttonColor,
+                                      width: localWidth);
                                   Navigator.pop(context);
                                 },
                               ),
@@ -163,14 +180,16 @@ class CanvasToolsBar extends StatelessWidget {
                                 onTap: () {
                                   canvas.setActiveLayerMask(null);
                                   canvas.setActiveLayerBorder(BorderShape.heart,
-                                      color: appColors.buttonColor, width: localWidth);
+                                      color: appColors.buttonColor,
+                                      width: localWidth);
                                   Navigator.pop(context);
                                 },
                               ),
                               const Divider(),
                               // Thickness control (kept persistent and interactive)
                               Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 8.0),
                                 child: Row(
                                   children: [
                                     const Text('Thickness'),
@@ -184,7 +203,9 @@ class CanvasToolsBar extends StatelessWidget {
                                         label: localWidth.toStringAsFixed(1),
                                         onChanged: (v) {
                                           setState(() => localWidth = v);
-                                          canvas.setActiveLayerBorder(canvas.activeLayer?.borderShape ?? BorderShape.rectangle,
+                                          canvas.setActiveLayerBorder(
+                                              canvas.activeLayer?.borderShape ??
+                                                  BorderShape.rectangle,
                                               width: v);
                                         },
                                       ),
@@ -195,7 +216,8 @@ class CanvasToolsBar extends StatelessWidget {
                                       icon: const Icon(Icons.delete_outline),
                                       onPressed: () {
                                         // remove border
-                                        canvas.setActiveLayerBorder(BorderShape.none);
+                                        canvas.setActiveLayerBorder(
+                                            BorderShape.none);
                                         canvas.setActiveLayerMask(null);
                                         Navigator.pop(context);
                                       },
@@ -206,7 +228,8 @@ class CanvasToolsBar extends StatelessWidget {
                               const Divider(),
                               // Color palette (horizontal scroll)
                               Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 8.0),
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 8.0),
                                 child: SizedBox(
                                   height: 44,
                                   child: SingleChildScrollView(
@@ -216,56 +239,64 @@ class CanvasToolsBar extends StatelessWidget {
                                         const SizedBox(width: 6),
                                         _colorOption(Colors.white, () {
                                           canvas.setActiveLayerBorder(
-                                              canvas.activeLayer?.borderShape ?? BorderShape.rectangle,
+                                              canvas.activeLayer?.borderShape ??
+                                                  BorderShape.rectangle,
                                               color: Colors.white);
                                           Navigator.pop(context);
                                         }),
                                         const SizedBox(width: 8),
                                         _colorOption(Colors.black, () {
                                           canvas.setActiveLayerBorder(
-                                              canvas.activeLayer?.borderShape ?? BorderShape.rectangle,
+                                              canvas.activeLayer?.borderShape ??
+                                                  BorderShape.rectangle,
                                               color: Colors.black);
                                           Navigator.pop(context);
                                         }),
                                         const SizedBox(width: 8),
                                         _colorOption(Colors.red, () {
                                           canvas.setActiveLayerBorder(
-                                              canvas.activeLayer?.borderShape ?? BorderShape.rectangle,
+                                              canvas.activeLayer?.borderShape ??
+                                                  BorderShape.rectangle,
                                               color: Colors.red);
                                           Navigator.pop(context);
                                         }),
                                         const SizedBox(width: 8),
                                         _colorOption(Colors.green, () {
                                           canvas.setActiveLayerBorder(
-                                              canvas.activeLayer?.borderShape ?? BorderShape.rectangle,
+                                              canvas.activeLayer?.borderShape ??
+                                                  BorderShape.rectangle,
                                               color: Colors.green);
                                           Navigator.pop(context);
                                         }),
                                         const SizedBox(width: 8),
                                         _colorOption(Colors.blue, () {
                                           canvas.setActiveLayerBorder(
-                                              canvas.activeLayer?.borderShape ?? BorderShape.rectangle,
+                                              canvas.activeLayer?.borderShape ??
+                                                  BorderShape.rectangle,
                                               color: Colors.blue);
                                           Navigator.pop(context);
                                         }),
                                         const SizedBox(width: 8),
                                         _colorOption(Colors.purple, () {
                                           canvas.setActiveLayerBorder(
-                                              canvas.activeLayer?.borderShape ?? BorderShape.rectangle,
+                                              canvas.activeLayer?.borderShape ??
+                                                  BorderShape.rectangle,
                                               color: Colors.purple);
                                           Navigator.pop(context);
                                         }),
                                         const SizedBox(width: 8),
                                         _colorOption(Colors.orange, () {
                                           canvas.setActiveLayerBorder(
-                                              canvas.activeLayer?.borderShape ?? BorderShape.rectangle,
+                                              canvas.activeLayer?.borderShape ??
+                                                  BorderShape.rectangle,
                                               color: Colors.orange);
                                           Navigator.pop(context);
                                         }),
                                         const SizedBox(width: 8),
                                         _colorOption(Colors.teal, () {
                                           canvas.setActiveLayerBorder(
-                                              canvas.activeLayer?.borderShape ?? BorderShape.rectangle,
+                                              canvas.activeLayer?.borderShape ??
+                                                  BorderShape.rectangle,
                                               color: Colors.teal);
                                           Navigator.pop(context);
                                         }),
@@ -273,7 +304,8 @@ class CanvasToolsBar extends StatelessWidget {
                                         GestureDetector(
                                           onTap: () async {
                                             Navigator.pop(context);
-                                            await _showRGBAColorPicker(context, canvas);
+                                            await _showRGBAColorPicker(
+                                                context, canvas);
                                           },
                                           child: Container(
                                             width: 36,
@@ -281,9 +313,12 @@ class CanvasToolsBar extends StatelessWidget {
                                             decoration: BoxDecoration(
                                               color: Colors.grey[200],
                                               shape: BoxShape.circle,
-                                              border: Border.all(color: Colors.black12),
+                                              border: Border.all(
+                                                  color: Colors.black12),
                                             ),
-                                            child: const Center(child: Icon(Icons.colorize, size: 18)),
+                                            child: const Center(
+                                                child: Icon(Icons.colorize,
+                                                    size: 18)),
                                           ),
                                         ),
                                         const SizedBox(width: 6),
@@ -309,7 +344,8 @@ class CanvasToolsBar extends StatelessWidget {
                                   Expanded(
                                     child: OutlinedButton(
                                       onPressed: () {
-                                        canvas.setActiveLayerBorder(BorderShape.none);
+                                        canvas.setActiveLayerBorder(
+                                            BorderShape.none);
                                         canvas.setActiveLayerMask(null);
                                         Navigator.pop(context);
                                       },
@@ -348,7 +384,8 @@ class CanvasToolsBar extends StatelessWidget {
               final active = canvas.activeLayer;
               if (active == null || !active.resizable) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Select a non-background image to crop')),
+                  const SnackBar(
+                      content: Text('Select a non-background image to crop')),
                 );
                 return;
               }
@@ -364,13 +401,16 @@ class CanvasToolsBar extends StatelessWidget {
                         ListTile(
                           leading: const Icon(Icons.replay),
                           title: const Text('Reset to original'),
-                          subtitle: const Text('Remove crop and restore full imported image'),
+                          subtitle: const Text(
+                              'Remove crop and restore full imported image'),
                           onTap: () {
                             // Restore the original full image (or remove any mask) for the active layer.
                             canvas.clearActiveLayerCrop();
                             Navigator.pop(context);
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Restored original full image')),
+                              const SnackBar(
+                                  content:
+                                      Text('Restored original full image')),
                             );
                           },
                         ),
@@ -383,24 +423,36 @@ class CanvasToolsBar extends StatelessWidget {
                             // Open gallery-style cropper and perform destructive crop if user confirms.
                             // Do not show the underlay (previous layer) under the crop preview;
                             // the crop sheet should display only the current image to avoid a doubled/ghosted look.
-                            final cropSourcePath = active.originalAssetPath ?? active.assetPath;
+                            final cropSourcePath =
+                                active.originalAssetPath ?? active.assetPath;
+                            final aspect = CanvasRatioMapper.toAspectRatio(canvasCode);
+                            final targetSize = canvas.renderedCanvasSize;
                             final croppedPath = await showImageCropSheet(
                               context: context,
                               backgroundImagePath: cropSourcePath,
                               underlayImagePath: null,
                               topImageOpacity: 1.0,
-                              initialBorderWidth: canvas.activeLayer?.borderWidth ?? 3.0,
+                              targetAspectRatio: aspect,
+                              targetCanvasSize: targetSize,
+                              initialBorderWidth:
+                                  canvas.activeLayer?.borderWidth ?? 3.0,
                               onDone: (normalizedPoints, color, width) {
                                 // Backwards-compatible: if caller wants mask instead of destructive crop.
                                 canvas.setActiveLayerMask(normalizedPoints);
-                                canvas.setActiveLayerBorder(BorderShape.rectangle, width: width, color: Colors.transparent);
+                                canvas.setActiveLayerBorder(
+                                    BorderShape.rectangle,
+                                    width: width,
+                                    color: Colors.transparent);
                               },
                             );
 
                             if (croppedPath != null && croppedPath.isNotEmpty) {
-                              // Add the cropped image as a new layer so it can be positioned/scaled freely.
-                              canvas.addFile(File(croppedPath));
-                              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Cropped image added as a new layer')));
+                              // Replace the active layer with the cropped image (destructive crop).
+                              canvas.replaceActiveLayerWithPath(croppedPath);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                      content:
+                                          Text('Cropped image applied to selected layer')));
                             }
                           },
                         ),
@@ -412,19 +464,32 @@ class CanvasToolsBar extends StatelessWidget {
                             Navigator.pop(context);
                             // For freehand crop: open the sheet showing the original (pre-crop) image
                             // and provide the previous layer (if any) as the overlay preview so users can toggle.
-                            final prevLayerPath = (canvas.layers.indexOf(active) > 0) ? canvas.layers[canvas.layers.indexOf(active) - 1].assetPath : null;
+                            final prevLayerPath = (canvas.layers
+                                        .indexOf(active) >
+                                    0)
+                                ? canvas
+                                    .layers[canvas.layers.indexOf(active) - 1]
+                                    .assetPath
+                                : null;
                             // Use the active layer's current asset so the drawn mask maps 1:1 to the canvas layer.
+                            final aspect = CanvasRatioMapper.toAspectRatio(canvasCode);
+                            final targetSize = canvas.renderedCanvasSize;
                             showMaskDrawSheet(
                               context: context,
                               backgroundImagePath: active.assetPath,
                               underlayImagePath: prevLayerPath,
                               topImageOpacity: 1.0,
-                              initialBorderWidth: canvas.activeLayer?.borderWidth ?? 3.0,
+                              targetAspectRatio: aspect,
+                              targetCanvasSize: targetSize,
+                              initialBorderWidth:
+                                  canvas.activeLayer?.borderWidth ?? 3.0,
                               onDone: (normalizedPoints, color, width) {
                                 canvas.setActiveLayerMask(normalizedPoints);
                                 // Apply mask without colored border
-                                canvas.setActiveLayerBorder(BorderShape.rectangle,
-                                    width: width, color: Colors.transparent);
+                                canvas.setActiveLayerBorder(
+                                    BorderShape.rectangle,
+                                    width: width,
+                                    color: Colors.transparent);
                               },
                             );
                           },
@@ -447,10 +512,10 @@ class CanvasToolsBar extends StatelessWidget {
               final canvas = context.read<CanvasController>();
               if (!canvas.canAddMoreLayers) {
                 ScaffoldMessenger.of(context).showSnackBar(
-               const   SnackBar(
+                  const SnackBar(
                     content: Text(
                         'Maximum ${CanvasController.maxLayers} images allowed'),
-                    duration:  Duration(seconds: 2),
+                    duration: Duration(seconds: 2),
                   ),
                 );
                 return;
@@ -478,10 +543,10 @@ class CanvasToolsBar extends StatelessWidget {
                   final canvas = context.read<CanvasController>();
                   if (!canvas.canAddMoreLayers) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                   const   SnackBar(
+                      const SnackBar(
                         content: Text(
                             'Maximum ${CanvasController.maxLayers} images allowed'),
-                        duration:  Duration(seconds: 2),
+                        duration: Duration(seconds: 2),
                       ),
                     );
                     return;
@@ -587,7 +652,8 @@ Widget _styledToolButton(BuildContext context, AppColors appColors,
   );
 }
 
-Future<void> _showRGBAColorPicker(BuildContext context, CanvasController canvas) async {
+Future<void> _showRGBAColorPicker(
+    BuildContext context, CanvasController canvas) async {
   int r = 255, g = 255, b = 255;
   double a = 1.0;
 
@@ -662,7 +728,9 @@ Future<void> _showRGBAColorPicker(BuildContext context, CanvasController canvas)
           );
         }),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, null), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, null),
+              child: const Text('Cancel')),
           TextButton(
             onPressed: () {
               final color = Color.fromARGB((a * 255).round(), r, g, b);
@@ -676,7 +744,9 @@ Future<void> _showRGBAColorPicker(BuildContext context, CanvasController canvas)
   );
 
   if (result != null) {
-    canvas.setActiveLayerBorder(canvas.activeLayer?.borderShape ?? BorderShape.rectangle, color: result);
+    canvas.setActiveLayerBorder(
+        canvas.activeLayer?.borderShape ?? BorderShape.rectangle,
+        color: result);
   }
 }
 
@@ -742,7 +812,8 @@ class _NestedPositionSheetState extends State<_NestedPositionSheet> {
               onChanged: (v) {
                 setState(() => _xPos = v);
                 final idx = widget.canvas.activeIndex;
-                if (idx != null) widget.canvas.setNestedOffsetForLayer(idx, _xPos, _yPos);
+                if (idx != null)
+                  widget.canvas.setNestedOffsetForLayer(idx, _xPos, _yPos);
               },
             ),
             const SizedBox(height: 12),
@@ -754,7 +825,8 @@ class _NestedPositionSheetState extends State<_NestedPositionSheet> {
               onChanged: (v) {
                 setState(() => _yPos = v);
                 final idx = widget.canvas.activeIndex;
-                if (idx != null) widget.canvas.setNestedOffsetForLayer(idx, _xPos, _yPos);
+                if (idx != null)
+                  widget.canvas.setNestedOffsetForLayer(idx, _xPos, _yPos);
               },
             ),
             const SizedBox(height: 16),
