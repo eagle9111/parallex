@@ -97,6 +97,18 @@ class CanvasToolsBar extends StatelessWidget {
                                 },
                               ),
                               ListTile(
+                                leading: const Icon(Icons.square_outlined),
+                                title: const Text('Square'),
+                                onTap: () {
+                                  canvas.setActiveLayerMask(null);
+                                  canvas.setActiveLayerBorder(
+                                      BorderShape.square,
+                                      color: appColors.buttonColor,
+                                      width: localWidth);
+                                  Navigator.pop(context);
+                                },
+                              ),
+                              ListTile(
                                 leading: const Icon(Icons.crop_7_5),
                                 title: const Text('Rounded rect'),
                                 onTap: () {

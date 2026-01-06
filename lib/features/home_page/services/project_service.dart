@@ -56,4 +56,32 @@ class NewProjectRepository {
     return _isar.projectModels.watchLazy();
   }
 
+  /// Save draft data for a project
+  static Future<void> saveDraft(int projectId, String draftData) async {
+    final project = await _isar.projectModels.get(projectId);
+    if (project == null) return;
+    
+    project.draftData = draftData;
+    await _isar.writeTxn(() async {
+      await _isar.projectModels.put(project);
+    });
+  }
+
+  /// Load draft data for a project
+  static Future<String?> loadDraft(int projectId) async {
+    final project = await _isar.projectModels.get(projectId);
+    return project?.draftData;
+  }
+
+  /// Clear draft data for a project
+  static Future<void> clearDraft(int projectId) async {
+    final project = await _isar.projectModels.get(projectId);
+    if (project == null) return;
+    
+    project.draftData = null;
+    await _isar.writeTxn(() async {
+      await _isar.projectModels.put(project);
+    });
+  }
+
 }

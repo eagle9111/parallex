@@ -1,4 +1,6 @@
 import 'dart:io';
+import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../models/canvas_image.dart';
 
@@ -29,6 +31,11 @@ class CanvasController extends ChangeNotifier {
   
   // Maximum number of layers allowed
   static const int maxLayers = 12;
+  
+  // Auto-save functionality
+  Timer? _autoSaveTimer;
+  Function(String)? _onAutoSave;
+  static const Duration _autoSaveDelay = Duration(seconds: 2);
 
   List<CanvasImage> get layers => List.unmodifiable(_layers);
   CanvasImage? get activeLayer => (_activeIndex != null && _activeIndex! >= 0 && _activeIndex! < _layers.length)
@@ -111,7 +118,7 @@ class CanvasController extends ChangeNotifier {
     final resizable = _layers.isNotEmpty;
     _layers.add(CanvasImage(assetPath: file.path, resizable: resizable));
     _activeIndex = _layers.length - 1;
-    notifyListeners();
+    _notifyAndSave();
   }
 
   void addFiles(List<File> files) {
@@ -129,7 +136,7 @@ class CanvasController extends ChangeNotifier {
       _layers.add(CanvasImage(assetPath: f.path, resizable: resizable));
     }
     _activeIndex = _layers.length - 1;
-    notifyListeners();
+    _notifyAndSave();
   }
 
   void addNetwork(String url) {
@@ -138,13 +145,13 @@ class CanvasController extends ChangeNotifier {
     final resizable = _layers.isNotEmpty;
     _layers.add(CanvasImage(assetPath: url, resizable: resizable));
     _activeIndex = _layers.length - 1;
-    notifyListeners();
+    _notifyAndSave();
   }
 
   void focusLayer(int index) {
     if (index >= 0 && index < _layers.length) {
       _activeIndex = index;
-      notifyListeners();
+      _notifyAndSave();
     }
   }
 
@@ -159,7 +166,7 @@ class CanvasController extends ChangeNotifier {
           ? _activeIndex! - 1 
           : (_activeIndex ?? 0).clamp(0, _layers.length - 1);
       }
-      notifyListeners();
+      _notifyAndSave();
     }
   }
 
@@ -180,7 +187,7 @@ class CanvasController extends ChangeNotifier {
     if (position != null) layer.position = position;
     if (scale != null) layer.scale = scale;
     if (rotation != null) layer.rotation = rotation;
-    notifyListeners();
+    _notifyAndSave();
   }
 
   /// Bring the layer to the top of the stack.
@@ -190,7 +197,7 @@ class CanvasController extends ChangeNotifier {
     final layer = _layers.removeAt(index);
     _layers.add(layer);
     _activeIndex = _layers.length - 1;
-    notifyListeners();
+    _notifyAndSave();
   }
 
   /// Set border for a specific layer.
@@ -201,7 +208,7 @@ class CanvasController extends ChangeNotifier {
     layer.borderShape = shape;
     layer.borderWidth = width;
     if (color != null) layer.borderColor = color;
-    notifyListeners();
+    _notifyAndSave();
   }
 
   /// Set border for currently active layer.
@@ -242,7 +249,7 @@ class CanvasController extends ChangeNotifier {
     } catch (_) {
       layer.preserveAspect = false;
     }
-    notifyListeners();
+    _notifyAndSave();
   }
 
   /// Set a freehand mask (normalized points) for a layer.
@@ -250,7 +257,7 @@ class CanvasController extends ChangeNotifier {
     if (index < 0 || index >= _layers.length) return;
     saveState();
     _layers[index].maskPoints = normalizedPoints;
-    notifyListeners();
+    _notifyAndSave();
   }
 
   void setActiveLayerMask(List<Offset>? normalizedPoints) {
@@ -276,7 +283,7 @@ class CanvasController extends ChangeNotifier {
       layer.rotation = 0.0;
       layer.resizable = (_activeIndex! != 0);
       layer.preserveAspect = false;
-      notifyListeners();
+      _notifyAndSave();
       return;
     }
 
@@ -285,7 +292,7 @@ class CanvasController extends ChangeNotifier {
       saveState();
       layer.maskPoints = null;
       layer.borderShape = BorderShape.none;
-      notifyListeners();
+      _notifyAndSave();
     }
   }
 
@@ -298,7 +305,7 @@ class CanvasController extends ChangeNotifier {
     final layer = _layers.removeAt(fromIndex);
     _layers.insert(target, layer);
     _activeIndex = _layers.indexOf(layer);
-    notifyListeners();
+    _notifyAndSave();
   }
 
   /// Swap two layers at given indices. Cannot swap with background (index 0).
@@ -317,7 +324,7 @@ class CanvasController extends ChangeNotifier {
     } else if (_activeIndex == index2) {
       _activeIndex = index1;
     }
-    notifyListeners();
+    _notifyAndSave();
   }
 
   /// Remove a layer; disallow removing the background (index 0).
@@ -331,12 +338,12 @@ class CanvasController extends ChangeNotifier {
 
   void togglePreview() {
     _previewMode = !_previewMode;
-    notifyListeners();
+    _notifyAndSave();
   }
   
   void setPreview(bool value) {
     _previewMode = value;
-    notifyListeners();
+    _notifyAndSave();
   }
 
   // Deep Zoom settings
@@ -388,7 +395,7 @@ class CanvasController extends ChangeNotifier {
     // Remove clamp to allow free positioning - images can be moved anywhere including off-screen
     _layers[index].nestedOffsetX = x;
     _layers[index].nestedOffsetY = y;
-    notifyListeners();
+    _notifyAndSave();
   }
 
   /// Set per-layer nested scale.
@@ -399,7 +406,7 @@ class CanvasController extends ChangeNotifier {
     // Also update X, Y scales to match for backward compatibility
     _layers[index].nestedScaleX = scale.clamp(0.01, 2.0);
     _layers[index].nestedScaleY = scale.clamp(0.01, 2.0);
-    notifyListeners();
+    _notifyAndSave();
   }
 
   /// Set per-layer nested scale X, Y separately.
@@ -410,20 +417,20 @@ class CanvasController extends ChangeNotifier {
     _layers[index].nestedScaleY = scaleY.clamp(0.01, 2.0);
     // Update unified scale to average of X and Y for backward compatibility
     _layers[index].nestedScale = ((scaleX + scaleY) / 2).clamp(0.01, 2.0);
-    notifyListeners();
+    _notifyAndSave();
   }
 
   void setNestedOffset(double x, double y) {
     saveState();
     _nestedOffsetX = x.clamp(0.0, 1.0);
     _nestedOffsetY = y.clamp(0.0, 1.0);
-    notifyListeners();
+    _notifyAndSave();
   }
   
   void setNestedScale(double scale) {
     saveState();
     _nestedScale = scale.clamp(0.01, 2.0);
-    notifyListeners();
+    _notifyAndSave();
   }
   
   List<CanvasImage> get deepZoomLayers {
@@ -433,4 +440,174 @@ class CanvasController extends ChangeNotifier {
   }
   
   bool get canDeepZoom => deepZoomLayers.length >= 2;
+  
+  /// Set callback for auto-saving drafts
+  void setAutoSaveCallback(Function(String) onSave) {
+    _onAutoSave = onSave;
+  }
+  
+  /// Trigger auto-save (debounced)
+  void _triggerAutoSave() {
+    if (_onAutoSave == null) return;
+    
+    _autoSaveTimer?.cancel();
+    _autoSaveTimer = Timer(_autoSaveDelay, () {
+      if (_onAutoSave != null) {
+        final draftData = serializeToDraft();
+        _onAutoSave!(draftData);
+      }
+    });
+  }
+  
+  /// Notify listeners and trigger auto-save
+  void _notifyAndSave() {
+    notifyListeners();
+    _triggerAutoSave();
+  }
+  
+  /// Save draft immediately (used when closing)
+  void saveDraftNow(Function(String) onSave) {
+    _autoSaveTimer?.cancel();
+    final draftData = serializeToDraft();
+    onSave(draftData);
+  }
+  
+  /// Load canvas state from serialized data (used for drafts)
+  void loadFromDraft(String jsonData) {
+    try {
+      final data = jsonDecode(jsonData) as Map<String, dynamic>;
+      
+      // Clear existing layers
+      _layers.clear();
+      
+      // Restore layers
+      if (data['layers'] != null) {
+        final layersList = data['layers'] as List;
+        for (var layerData in layersList) {
+          final layer = _deserializeLayer(layerData as Map<String, dynamic>);
+          _layers.add(layer);
+        }
+      }
+      
+      // Restore active index
+      if (data['activeIndex'] != null) {
+        _activeIndex = data['activeIndex'] as int?;
+      }
+      
+      // Restore nested settings
+      if (data['nestedOffsetX'] != null) {
+        _nestedOffsetX = (data['nestedOffsetX'] as num).toDouble();
+      }
+      if (data['nestedOffsetY'] != null) {
+        _nestedOffsetY = (data['nestedOffsetY'] as num).toDouble();
+      }
+      if (data['nestedScale'] != null) {
+        _nestedScale = (data['nestedScale'] as num).toDouble();
+      }
+      
+      // Restore preview mode
+      if (data['previewMode'] != null) {
+        _previewMode = data['previewMode'] as bool;
+      }
+      
+      _notifyAndSave();
+    } catch (e) {
+      debugPrint('Error loading draft: $e');
+      // If deserialization fails, just start with empty canvas
+    }
+  }
+  
+  @override
+  void dispose() {
+    _autoSaveTimer?.cancel();
+    super.dispose();
+  }
+  
+  /// Serialize current canvas state to JSON string
+  String serializeToDraft() {
+    final data = {
+      'layers': _layers.map((layer) => _serializeLayer(layer)).toList(),
+      'activeIndex': _activeIndex,
+      'nestedOffsetX': _nestedOffsetX,
+      'nestedOffsetY': _nestedOffsetY,
+      'nestedScale': _nestedScale,
+      'previewMode': _previewMode,
+    };
+    return jsonEncode(data);
+  }
+  
+  /// Serialize a single layer to JSON
+  Map<String, dynamic> _serializeLayer(CanvasImage layer) {
+    return {
+      'assetPath': layer.assetPath,
+      'position': {'dx': layer.position.dx, 'dy': layer.position.dy},
+      'scale': layer.scale,
+      'rotation': layer.rotation,
+      'resizable': layer.resizable,
+      'borderShape': layer.borderShape.name,
+      'borderWidth': layer.borderWidth,
+      'borderColor': layer.borderColor.value,
+      'maskPoints': layer.maskPoints?.map((p) => {'dx': p.dx, 'dy': p.dy}).toList(),
+      'preserveAspect': layer.preserveAspect,
+      'originalAssetPath': layer.originalAssetPath,
+      'nestedOffsetX': layer.nestedOffsetX,
+      'nestedOffsetY': layer.nestedOffsetY,
+      'nestedScale': layer.nestedScale,
+      'nestedScaleX': layer.nestedScaleX,
+      'nestedScaleY': layer.nestedScaleY,
+    };
+  }
+  
+  /// Deserialize a single layer from JSON
+  CanvasImage _deserializeLayer(Map<String, dynamic> data) {
+    final layer = CanvasImage(
+      assetPath: data['assetPath'] as String,
+      position: Offset(
+        (data['position'] as Map<String, dynamic>)['dx'] as double,
+        (data['position'] as Map<String, dynamic>)['dy'] as double,
+      ),
+      scale: (data['scale'] as num).toDouble(),
+      rotation: (data['rotation'] as num).toDouble(),
+      resizable: data['resizable'] as bool? ?? true,
+      borderShape: BorderShape.values.firstWhere(
+        (e) => e.name == data['borderShape'],
+        orElse: () => BorderShape.none,
+      ),
+      borderWidth: (data['borderWidth'] as num?)?.toDouble() ?? 3.0,
+      borderColor: Color(data['borderColor'] as int? ?? 0xFFFFFFFF),
+      preserveAspect: data['preserveAspect'] as bool? ?? false,
+      originalAssetPath: data['originalAssetPath'] as String?,
+    );
+    
+    // Restore mask points if present
+    if (data['maskPoints'] != null) {
+      final pointsList = data['maskPoints'] as List;
+      layer.maskPoints = pointsList.map((p) {
+        final pointData = p as Map<String, dynamic>;
+        return Offset(
+          (pointData['dx'] as num).toDouble(),
+          (pointData['dy'] as num).toDouble(),
+        );
+      }).toList();
+    }
+    
+    // Restore nested settings
+    if (data['nestedOffsetX'] != null) {
+      layer.nestedOffsetX = (data['nestedOffsetX'] as num).toDouble();
+    }
+    if (data['nestedOffsetY'] != null) {
+      layer.nestedOffsetY = (data['nestedOffsetY'] as num).toDouble();
+    }
+    if (data['nestedScale'] != null) {
+      layer.nestedScale = (data['nestedScale'] as num).toDouble();
+    }
+    if (data['nestedScaleX'] != null) {
+      layer.nestedScaleX = (data['nestedScaleX'] as num).toDouble();
+    }
+    if (data['nestedScaleY'] != null) {
+      layer.nestedScaleY = (data['nestedScaleY'] as num).toDouble();
+    }
+    
+    return layer;
+  }
 }

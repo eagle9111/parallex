@@ -22,8 +22,13 @@ const ProjectModelSchema = CollectionSchema(
       name: r'canvas',
       type: IsarType.long,
     ),
-    r'name': PropertySchema(
+    r'draftData': PropertySchema(
       id: 1,
+      name: r'draftData',
+      type: IsarType.string,
+    ),
+    r'name': PropertySchema(
+      id: 2,
       name: r'name',
       type: IsarType.string,
     )
@@ -62,6 +67,12 @@ int _projectModelEstimateSize(
   Map<Type, List<int>> allOffsets,
 ) {
   var bytesCount = offsets.last;
+  {
+    final value = object.draftData;
+    if (value != null) {
+      bytesCount += 3 + value.length * 3;
+    }
+  }
   bytesCount += 3 + object.name.length * 3;
   return bytesCount;
 }
@@ -73,7 +84,8 @@ void _projectModelSerialize(
   Map<Type, List<int>> allOffsets,
 ) {
   writer.writeLong(offsets[0], object.canvas);
-  writer.writeString(offsets[1], object.name);
+  writer.writeString(offsets[1], object.draftData);
+  writer.writeString(offsets[2], object.name);
 }
 
 ProjectModel _projectModelDeserialize(
@@ -84,8 +96,9 @@ ProjectModel _projectModelDeserialize(
 ) {
   final object = ProjectModel();
   object.canvas = reader.readLong(offsets[0]);
+  object.draftData = reader.readStringOrNull(offsets[1]);
   object.id = id;
-  object.name = reader.readString(offsets[1]);
+  object.name = reader.readString(offsets[2]);
   return object;
 }
 
@@ -99,6 +112,8 @@ P _projectModelDeserializeProp<P>(
     case 0:
       return (reader.readLong(offset)) as P;
     case 1:
+      return (reader.readStringOrNull(offset)) as P;
+    case 2:
       return (reader.readString(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -295,6 +310,160 @@ extension ProjectModelQueryFilter
         includeLower: includeLower,
         upper: upper,
         includeUpper: includeUpper,
+      ));
+    });
+  }
+
+  QueryBuilder<ProjectModel, ProjectModel, QAfterFilterCondition>
+      draftDataIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNull(
+        property: r'draftData',
+      ));
+    });
+  }
+
+  QueryBuilder<ProjectModel, ProjectModel, QAfterFilterCondition>
+      draftDataIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNotNull(
+        property: r'draftData',
+      ));
+    });
+  }
+
+  QueryBuilder<ProjectModel, ProjectModel, QAfterFilterCondition>
+      draftDataEqualTo(
+    String? value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'draftData',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<ProjectModel, ProjectModel, QAfterFilterCondition>
+      draftDataGreaterThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'draftData',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<ProjectModel, ProjectModel, QAfterFilterCondition>
+      draftDataLessThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'draftData',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<ProjectModel, ProjectModel, QAfterFilterCondition>
+      draftDataBetween(
+    String? lower,
+    String? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'draftData',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<ProjectModel, ProjectModel, QAfterFilterCondition>
+      draftDataStartsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.startsWith(
+        property: r'draftData',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<ProjectModel, ProjectModel, QAfterFilterCondition>
+      draftDataEndsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.endsWith(
+        property: r'draftData',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<ProjectModel, ProjectModel, QAfterFilterCondition>
+      draftDataContains(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.contains(
+        property: r'draftData',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<ProjectModel, ProjectModel, QAfterFilterCondition>
+      draftDataMatches(String pattern, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.matches(
+        property: r'draftData',
+        wildcard: pattern,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<ProjectModel, ProjectModel, QAfterFilterCondition>
+      draftDataIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'draftData',
+        value: '',
+      ));
+    });
+  }
+
+  QueryBuilder<ProjectModel, ProjectModel, QAfterFilterCondition>
+      draftDataIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        property: r'draftData',
+        value: '',
       ));
     });
   }
@@ -507,6 +676,18 @@ extension ProjectModelQuerySortBy
     });
   }
 
+  QueryBuilder<ProjectModel, ProjectModel, QAfterSortBy> sortByDraftData() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'draftData', Sort.asc);
+    });
+  }
+
+  QueryBuilder<ProjectModel, ProjectModel, QAfterSortBy> sortByDraftDataDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'draftData', Sort.desc);
+    });
+  }
+
   QueryBuilder<ProjectModel, ProjectModel, QAfterSortBy> sortByName() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'name', Sort.asc);
@@ -531,6 +712,18 @@ extension ProjectModelQuerySortThenBy
   QueryBuilder<ProjectModel, ProjectModel, QAfterSortBy> thenByCanvasDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'canvas', Sort.desc);
+    });
+  }
+
+  QueryBuilder<ProjectModel, ProjectModel, QAfterSortBy> thenByDraftData() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'draftData', Sort.asc);
+    });
+  }
+
+  QueryBuilder<ProjectModel, ProjectModel, QAfterSortBy> thenByDraftDataDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'draftData', Sort.desc);
     });
   }
 
@@ -567,6 +760,13 @@ extension ProjectModelQueryWhereDistinct
     });
   }
 
+  QueryBuilder<ProjectModel, ProjectModel, QDistinct> distinctByDraftData(
+      {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'draftData', caseSensitive: caseSensitive);
+    });
+  }
+
   QueryBuilder<ProjectModel, ProjectModel, QDistinct> distinctByName(
       {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
@@ -586,6 +786,12 @@ extension ProjectModelQueryProperty
   QueryBuilder<ProjectModel, int, QQueryOperations> canvasProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'canvas');
+    });
+  }
+
+  QueryBuilder<ProjectModel, String?, QQueryOperations> draftDataProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'draftData');
     });
   }
 

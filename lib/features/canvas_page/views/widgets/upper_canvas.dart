@@ -164,7 +164,8 @@ class _CanvasTwoLayers extends StatefulWidget {
 }
 
 class _CanvasTwoLayersState extends State<_CanvasTwoLayers> {
-  double? _startNestedScale;
+  double? _startNestedScaleX;
+  double? _startNestedScaleY;
   Offset? _startNestedOffset;
   double? _startRotation;
 
@@ -193,7 +194,7 @@ class _CanvasTwoLayersState extends State<_CanvasTwoLayers> {
       final colors = Theme.of(context).colorScheme;
 
       final idx = activeIndex;
-      final layer = idx != null && idx >= 0 && idx < canvas.layers.length
+      final layer = idx >= 0 && idx < canvas.layers.length
           ? canvas.layers[idx]
           : null;
       final nestedScaleX = layer?.nestedScaleX ?? canvas.nestedScaleForIndex(idx);
@@ -224,10 +225,11 @@ class _CanvasTwoLayersState extends State<_CanvasTwoLayers> {
                 child: GestureDetector(
                   onScaleStart: (details) {
                     final idx = activeIndex;
-                    final layer = idx != null && idx >= 0 && idx < canvas.layers.length
+                    final layer = idx >= 0 && idx < canvas.layers.length
                         ? canvas.layers[idx]
                         : null;
-                    _startNestedScale = layer?.nestedScaleX ?? canvas.nestedScaleForIndex(idx);
+                    _startNestedScaleX = layer?.nestedScaleX ?? canvas.nestedScaleForIndex(idx);
+                    _startNestedScaleY = layer?.nestedScaleY ?? canvas.nestedScaleForIndex(idx);
                     _startNestedOffset = Offset(
                       canvas.nestedOffsetXForIndex(idx),
                       canvas.nestedOffsetYForIndex(idx),
@@ -236,14 +238,17 @@ class _CanvasTwoLayersState extends State<_CanvasTwoLayers> {
                     canvas.saveState();
                   },
                   onScaleUpdate: (details) {
-                    if (_startNestedScale == null ||
+                    if (_startNestedScaleX == null ||
+                        _startNestedScaleY == null ||
                         _startNestedOffset == null ||
                         _startRotation == null) return;
-                    // scale
+                    // scale - preserve X and Y ratio
                     final idx = activeIndex;
-                    final newScale =
-                        (_startNestedScale! * details.scale).clamp(0.01, 2.0);
-                    canvas.setNestedScaleForLayer(idx, newScale);
+                    final newScaleX =
+                        (_startNestedScaleX! * details.scale).clamp(0.01, 2.0);
+                    final newScaleY =
+                        (_startNestedScaleY! * details.scale).clamp(0.01, 2.0);
+                    canvas.setNestedScaleXYForLayer(idx, newScaleX, newScaleY);
                     // position - allow free positioning (no clamp) so images can be moved to edges and beyond
                     if (details.pointerCount == 1) {
                       final dx = details.focalPointDelta.dx / width;
@@ -260,7 +265,8 @@ class _CanvasTwoLayersState extends State<_CanvasTwoLayers> {
                         rotation: newRot);
                   },
                   onScaleEnd: (_) {
-                    _startNestedScale = null;
+                    _startNestedScaleX = null;
+                    _startNestedScaleY = null;
                     _startNestedOffset = null;
                     _startRotation = null;
                   },
